@@ -5,7 +5,6 @@ from etc import constants
 from modules import meta_file as mf, stages as s
 from modules.cmd_status import Status as Cmd_Status
 from modules.object_status import Status as Obj_Status
-from modules.db_deployment import objects as db_objects
 from modules import deploy_action as da
 from modules import ibm_i_commands
 
@@ -58,12 +57,16 @@ def init_save(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da.Deploy_Act
 
 def save_objects_to_savf(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da.Deploy_Action) -> None:
     """
-    SAVLIB LIB(MYLIB) DEV(*SAVF) SAVF(QGPL/MYSAVF)
+    SAVLIB LIB(PROUZALIB) DEV(*SAVF) SAVF(QGPL/PROUZASAVF)
            SELECT(
                   (*INCLUDE TEST *PGM)
                   (*INCLUDE TEST *FILE)
                  )
     """
+
+    object_type_map = {
+        'sqlfunc.obj': 'SRVPGM'
+    }
     
     actions = stage_obj.actions
     cmd = ibm_i_commands.IBM_i_commands(meta_file)
@@ -81,14 +84,11 @@ def save_objects_to_savf(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da
                 logging.info(f"Only source {obj.source} detected, skip adding build commands")
                 continue
 
-            # They are replaced by the cut-over of the DB deployment
-            if db_objects.is_db_deployment_object(meta_file, obj):
-                continue
-
-            obj_name = obj.name
-            obj_type = obj.type
-            if obj.type == 'obj':
+            obj_name = obj.name.replace('$', '\\$')
+            obj_type = object_type_map.get(f"{obj.attribute}.{obj.type}", obj.type)
+            if obj_type == 'obj':
                 obj_type = obj.attribute
+
             includes += f" (*INCLUDE {obj_name} *{obj_type})"
 
             if (
@@ -140,7 +140,7 @@ def save_objects_to_savf(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da
 
 def save_sources_to_savf(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da.Deploy_Action) -> None:
     """
-    SAVLIB LIB(MYLIB) DEV(*SAVF) SAVF(QGPL/MYSAVF)
+    SAVLIB LIB(PROUZALIB) DEV(*SAVF) SAVF(QGPL/PROUZASAVF)
            SELECT(
                   (*INCLUDE TEST *PGM)
                   (*INCLUDE TEST *FILE)
@@ -163,7 +163,7 @@ def save_sources_to_savf(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da
                 logging.info(f"Only source {obj.source} detected, skip adding build commands")
                 continue
 
-            obj_name = obj.name
+            obj_name = obj.name.replace('$', '\\$')
             includes += f" (*INCLUDE {obj_name} *{obj.type})"
 
             if (
