@@ -44,3 +44,9 @@ Depending on the restore, production data is lost or the restore fails.
 ## Decisions
 
 * Is `scripts/obi.py` the reference? **The example scripts get the same checks, independent of `obi.py`.**
+
+
+## Regression (2026-12-04)
+
+The commit "Add support for sql functions" (`30238dd`) brought older versions of `scripts/examples/save_objects.py` and `backup_old_objects.py` back: the check `is_db_deployment_object` was gone in both, and the backup collected the objects of all libraries into each `SAVLIB` (`includes` not reset per library, an empty `SELECT()` not skipped). The tests `test_save_leaves_out_tables_of_the_db_deployment` and `test_backup_skips_tables` failed. Restored, with the mapping of SQL functions (`sqlfunc` → `*SRVPGM`) and the escaped `$` of that commit.
+When you copy example scripts into an installation, compare them with `scripts/examples/` instead of copying an installation's version back.

@@ -95,6 +95,12 @@ export function post_json(url, data = {}) {
 }
 
 
+/** PATCH: changes fields of a resource of the Web API v2 */
+export function patch_json(url, data) {
+    return request('PATCH', url, data);
+}
+
+
 /** DELETE of a resource of the Web API v2 (answer 204: null) */
 export function delete_json(url) {
     return request('DELETE', url);

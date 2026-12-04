@@ -26,7 +26,7 @@ VIEWPORT = {'width': 1440, 'height': 900}
 SCALE = 1.5
 SHOWN_DIRECTORY = '/home/ireleaser/i-releaser'
 
-ALL = ['admin', 'read', 'start workflow', 'run', 'cancel workflow', 'edit-custom-data', 'change check error']
+ALL = ['admin', 'read', 'start workflow', 'run', 'cancel workflow', 'edit-custom-data', 'edit-current-workflow', 'change check error']
 USERS = {'anna': {'roles': [], 'permissions': {'general': ALL, 'workflows': {}}}}
 
 

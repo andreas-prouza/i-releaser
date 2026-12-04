@@ -63,7 +63,7 @@ Each implementation adds the abbreviations and terms it introduces.
 | Attention bar | Bar on top of the deployment page: what the deployment waits for (failed, running, queued, scheduled or ready stage) with its buttons |
 | Channel | Where a [notification](features/notifications.md) goes: a mail server or a webhook, in `etc/notifications.json` |
 | Check error | `check_error` of a [step action](workflow.md#step-actions): if the step fails, the stage stops |
-| Compile list | `compiles` of an OBI build list, stored with a deployment, see [concepts](concepts.md#terms) |
+| Compile list | `compiles` of an OBI build list, stored with a deployment, see [concepts](concepts.md#terms). Shown on the deployment page ([details of objects](features/object-details-in-web-app.md)) |
 | Cursor | Position in a list for the next page of the [Web API](webapi.md#responses-and-errors): `next_cursor` of one page is `cursor` of the next |
 | Custom data | Any JSON stored with a deployment, see [concepts](concepts.md#terms) |
 | Deploy object | An object of a deployment (library, name, type, attribute), see [concepts](concepts.md#terms) |
@@ -74,9 +74,11 @@ Each implementation adds the abbreviations and terms it introduces.
 | Heartbeat | Sign of life of a running job of the processing service, every `C_SERVICE_HEARTBEAT_INTERVAL` seconds |
 | Hook | Python function of `scripts/` which a workflow runs on an event, e.g. `stage_failed`, see [workflow](workflow.md#hooks) |
 | Job | One run of a stage by the processing service. Table `processing_jobs`, statuses `queued`, `running`, `finished`, `failed`, `canceled` |
+| Level (object) | Order of the deployment of an object: lower levels first. Steps of one level can run at the same time (`parallel_group` `level-{n}` of `scripts/obi.py`) |
 | Live updates | The deployment page updates its parts when the deployment changes, without loading the page again |
 | Meta file | The deployment (name in the code and the API) |
 | Notification | E-mail or webhook message for an event of a deployment, chosen by the rules of `etc/notifications.json` ([feature](features/notifications.md)) |
+| Object properties | `properties` of a deploy object: JSON which steps use (e.g. `SET_LIBL`, `remote-base-dir`, `db_deployment`). Shown and edited on the deployment page ([feature](features/object-properties-in-web-app.md)) |
 | Outbox | Table `notifications`: a message is written there first and sent by a thread, so a stage never waits for a mail server |
 | Parallel group | Steps with the same `parallel_group` and `parallel: true` run at the same time, see [workflow](workflow.md#parallel-steps) |
 | Parallel branches | A stage with several `next_stages`: the branches can run in any order, see [concepts](concepts.md#parallel-branches) |
@@ -93,6 +95,7 @@ Each implementation adds the abbreviations and terms it introduces.
 | Scheduled run | Run of a stage at a date and time (`Run at…`, `run_at`), see [processing service](processing-service.md#scheduled-runs) |
 | Secure cookie | Cookie with the flag `Secure`: the browser stores and sends it only over HTTPS and for `http://localhost`. The session cookie has it with `C_COOKIE_SECURE = True` (see [installation](installation.md#production-checklist)) |
 | Scope | What an [API token](permissions.md#api-tokens) may do: `read` (only reading requests) or `write` |
+| Source library | `lib` of a deploy object: the library it comes from (development library). The library it goes to is the production library (`prod_lib`), or its mapping of the stage |
 | Stage | A part of the workflow, usually an environment or phase (`BUILD`, `TEST`, `PROD`), see [concepts](concepts.md#terms) |
 | State transition | A change of a status which is allowed by the status table of the [core redesign](features/core-redesign.md#target); written as one conditional SQL update |
 | Step (action) | The command of a processing step in a stage with its status and log; scripts can add sub-steps |
@@ -100,6 +103,7 @@ Each implementation adds the abbreviations and terms it introduces.
 | Step-up | An action which needs a second factor entered a few minutes ago, even within a session (see [2FA](features/two-factor-authentication.md#step-up)) |
 | Sub-step | A step added by a script while it runs, e.g. one `CRTSAVF` per library |
 | Toast | Short message in the corner of a page after an action, which disappears by itself |
+| Unified diff | Text format of the changes between two files: lines with `-` removed, `+` added, `@@` the start of a part. The deployment page shows the changes of a source since its previous deployment this way |
 | Use case | One action of the application (e.g. run a stage) with its checks, in one place (see [redesign of the core](features/core-redesign.md)) |
 | Watchdog | Check of the web app every `C_SERVICE_WATCHDOG_INTERVAL` seconds that the processing service runs ([start automatically](processing-service.md#start-automatically)) |
 | Webhook | URL of a chat (Teams, Slack) or another system which receives a message by HTTP POST. Whoever knows it can post: it's a secret |

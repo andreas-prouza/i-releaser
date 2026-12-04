@@ -13,13 +13,15 @@ import { get_html, get_json, post_json } from '../app/api.js';
 import { choose, confirm_action, show_error, toast } from '../app/dialogs.js';
 import { on_action, on_change, read_json } from '../app/dom.js';
 import { local_input_to_iso, local_time_text, to_local_input, zone_name } from '../app/time.js';
+import { init_compile_list } from './compile-list.js';
 import { init_objects } from './deployment-objects.js';
 
 
 const page = read_json('deployment-page');
 const meta_file_id = page.meta_file_id;
 
-const objects = init_objects();
+const objects = init_objects({show_log: (data) => open_log(data)});
+init_compile_list(meta_file_id);
 highlight(document);
 
 
@@ -561,9 +563,8 @@ function show_log_text() {
 }
 
 
-on_action('show-log', async (button) => {
-
-    const {runId, logType, logSource, title} = button.dataset;
+/** The log dialog: of a run of a step, or of the deployment (logSource `deployment`). Also for the steps of an object (pages/object-dialog.js). */
+async function open_log({runId, logType, logSource, title}) {
 
     try {
         if (logSource === 'deployment') {
@@ -585,7 +586,9 @@ on_action('show-log', async (button) => {
     document.getElementById('log-tabs').hidden = logSource === 'deployment';
     show_log_text();
     bootstrap.Modal.getOrCreateInstance(log_dialog).show();
-});
+}
+
+on_action('show-log', (button) => open_log(button.dataset));
 
 on_action('log-tab', (tab) => {
     log.type = tab.dataset.logType;

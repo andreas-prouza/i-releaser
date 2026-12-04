@@ -11,10 +11,10 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.security import HTTPBearer
-from pydantic import BaseModel, Field, StrictBool, conlist
+from pydantic import BaseModel, Field, StrictBool, StrictInt, conlist
 
 from modules import current_user, errors, permission_config, permissions
-from modules.application import deployments
+from modules.application import deployments, object_details
 from modules.db import api_token_data
 
 from web_modules import app_login, audit, http_functions, two_factor
@@ -74,6 +74,12 @@ class Objects_Change(Strict):
     objects: conlist(Object_Ref, min_items=1)
     # Strict: pydantic 1 would read "no" as false
     ready: StrictBool
+
+
+class Object_Change(Strict):
+    # Strict: pydantic 1 would read "2" and 2.0 as 2
+    level: StrictInt|None = Field(None, description="Order of the deployment, 0 to 999")
+    properties: dict[str, Any]|None = Field(None, description="All properties of the object, without `db_deployment` (set by the DB deployment, kept as it is)")
 
 
 class Step_Change(Strict):
@@ -192,6 +198,39 @@ def set_objects_ready(request: Request, meta_file_id: int, body: Objects_Change)
 
     result = deployments.set_objects_ready(meta_file_id, [o.dict() for o in body.objects], body.ready)
     return http_functions.get_json_response(result)
+
+
+
+@router.patch('/deployments/{meta_file_id}/objects/{object_id}', tags=[DEPLOYMENTS],
+              summary="Change the level and/or the properties of an object (properties go into commands: permission `edit-current-workflow`)")
+def change_object(request: Request, meta_file_id: int, object_id: int, body: Object_Change):
+
+    result = deployments.change_object(meta_file_id, object_id, level=body.level, properties=body.properties,
+                                       confirm=lambda: two_factor.require_recent_code(request))
+    return http_functions.get_json_response(result)
+
+
+
+@router.get('/deployments/{meta_file_id}/objects/{object_id}', tags=[DEPLOYMENTS],
+            summary="Details of an object: its library in each stage, its source, its previous deployment, the steps which name it")
+def get_object(request: Request, meta_file_id: int, object_id: int):
+    return http_functions.get_json_response(object_details.get_object_details(meta_file_id, object_id))
+
+
+
+@router.get('/deployments/{meta_file_id}/objects/{object_id}/source', tags=[DEPLOYMENTS],
+            summary="The source of an object as it was deployed; with compare=true the changes since its previous deployment")
+def get_object_source(request: Request, meta_file_id: int, object_id: int, compare: bool=False):
+    return http_functions.get_json_response(object_details.get_object_source(meta_file_id, object_id, compare=compare))
+
+
+
+@router.get('/deployments/{meta_file_id}/compile-list', tags=[DEPLOYMENTS],
+            summary="The compile list of the deployment, one row per source, page by page")
+def get_compile_list(request: Request, meta_file_id: int, search: str='', limit: int=Query(50), cursor: str|None=None):
+
+    rows, total, next_cursor = object_details.get_compile_list(meta_file_id, search=search, limit=limit, cursor=cursor)
+    return http_functions.get_json_response({'items': rows, 'total': total, 'next_cursor': next_cursor})
 
 
 

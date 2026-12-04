@@ -89,6 +89,11 @@ class Deploy_Action:
                 elif hasattr(self, key):
                     setattr(self, key, dict_data[key])
 
+            # SQLite returns 0 and 1 for BOOLEAN: the check of the command (`is not False`, ibm_i_commands) needs a bool
+            # (docs/bugfixes/fail-on-stderr-lost-when-loaded.md)
+            if self.fail_on_stderr is not None:
+                self.fail_on_stderr = bool(self.fail_on_stderr)
+
             if 'run_history' in dict_data:
                 self.run_history = rh.Run_History_List_list()
                 for rh_item in dict_data['run_history']:

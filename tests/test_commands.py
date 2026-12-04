@@ -307,8 +307,13 @@ class TestStepResult(Database_Test):
         stage = meta_file_data.get_meta_file_by_id(self.mf.id).get_stages_by_name('START')[0]
         stored = next(a for a in stage.actions if a.id == action.id)
 
-        self.assertIn(stored.fail_on_stderr, [False, 0])
+        # A bool, not 0 of SQLite: the check of the command is `is not False` (docs/bugfixes/fail-on-stderr-lost-when-loaded.md)
+        self.assertIs(stored.fail_on_stderr, False)
         self.assertEqual(stored.timeout_seconds, 7)
+
+        default = self.run_step(cmd='echo 1')
+        stage = meta_file_data.get_meta_file_by_id(self.mf.id).get_stages_by_name('START')[0]
+        self.assertIsNone(next(a for a in stage.actions if a.id == default.id).fail_on_stderr)
 
 
     def test_timeout(self):

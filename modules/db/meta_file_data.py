@@ -404,8 +404,10 @@ def get_state_marker(meta_file_id: int) -> tuple|None:
         steps_row = conn.execute("""SELECT count(*) FROM actions WHERE status = 'in process'
                                     AND stage_id IN (SELECT id FROM stages WHERE meta_file_id = ?)""", (meta_file_id,)).fetchone()
         history_row = conn.execute("SELECT max(id) FROM processing_users WHERE meta_file_id = ?", (meta_file_id,)).fetchone()
+        # Objects added by a step (e.g. a SCRIPT which copies them) change no other table (docs/bugfixes/objects-added-later-not-shown.md)
+        objects_row = conn.execute("SELECT count(*), max(id) FROM deploy_objects WHERE meta_file_id = ?", (meta_file_id,)).fetchone()
 
-    return (*meta_file_row, *stages_row, *jobs_row, *steps_row, *history_row)
+    return (*meta_file_row, *stages_row, *jobs_row, *steps_row, *history_row, *objects_row)
 
 
 

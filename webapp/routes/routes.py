@@ -15,7 +15,7 @@ from modules import deploy_version, meta_file
 from modules import workflow, processing_service, processing_settings, json_path
 from modules.db import api_token_data, meta_file_data, meta_file_history_data, run_history_data, deploy_object_data, deployment_list_data, login_failure_data, user_mfa_data
 from modules import notifications, retention, totp, web_settings
-from modules.application import deployments
+from modules.application import deployments, object_details
 
 from web_modules import http_functions, server_sessions
 from web_modules import admin_view, app_login, audit, deployment_view, health, template_filters, two_factor
@@ -690,7 +690,8 @@ def show_details_by_id(request: Request, meta_file_id: int):
     }
 
     return http_functions.get_html_response(request, 'overview/show-deployment.html', sidebar=get_sidebar_data(request),
-                                            deployment_dict=mf.get_all_data_as_dict(), page=page, page_data=page_data, objects_table=get_objects_table(mf))
+                                            deployment_dict=mf.get_all_data_as_dict(), page=page, page_data=page_data, objects_table=get_objects_table(mf),
+                                            has_compile_list=object_details.has_compile_list(mf))
 
 
 
@@ -930,8 +931,15 @@ def set_objects_ready(request: Request, meta_file_id: int, data: dict = Body(...
 def get_objects_table(mf: meta_file.Meta_File) -> dict:
     """Data of the table "Objects to deploy". The page decides nothing: which switch can be used is set here."""
 
-    can_change = mf.status not in [meta_file.Meta_file_status.CANCELED, meta_file.Meta_file_status.FINISHED] \
-                 and permission_config.is_user_allowed(current_user.get_user(), permissions.PermissionAction.RUN_WORKFLOW, mf.workflow.name)
+    open_status = mf.status not in [meta_file.Meta_file_status.CANCELED, meta_file.Meta_file_status.FINISHED]
+    can_change = open_status and permission_config.is_user_allowed(current_user.get_user(), permissions.PermissionAction.RUN_WORKFLOW, mf.workflow.name)
+
+    # The object dialog: `Edit` (level, properties) disabled with the reason (docs/features/object-properties-in-web-app.md)
+    edit_reason = None
+    if not open_status:
+        edit_reason = f"The deployment is {mf.status.value}"
+    elif not permission_config.is_user_allowed(current_user.get_user(), permissions.PermissionAction.EDIT_CURRENT_WORKFLOW, mf.workflow.name):
+        edit_reason = f"Needs the permission '{permissions.PermissionAction.EDIT_CURRENT_WORKFLOW.value}'"
 
     rows = []
     for obj in mf.deploy_objects:
@@ -945,9 +953,12 @@ def get_objects_table(mf: meta_file.Meta_File) -> dict:
             'type': obj.type,
             'attribute': obj.attribute,
             'source_only': 'yes' if obj.source_only else 'no',
+            'source': obj.source,
+            'properties': obj.properties or {},
             'status': obj.deploy_status.value,
             'status_view': get_status_view(obj.deploy_status).__dict__,
             'can_change': can_change and obj.deploy_status != Obj_Status.FINISHED,
+            'edit_reason': edit_reason or ('The object is finished' if obj.deploy_status == Obj_Status.FINISHED else None),
         })
 
     return {'meta_file_id': mf.id, 'can_change': can_change, 'objects': rows}

@@ -1,5 +1,5 @@
 """Two-factor authentication with TOTP (docs/features/two-factor-authentication.md)"""
-import base64, json, os, time
+import base64, json, os, shutil, time
 
 import pytest
 
@@ -247,6 +247,8 @@ def test_loosened_policy_ends_the_setup_requirement_of_a_session(tmp_path, polic
         server.stop()
         with open(server.path('etc', 'settings.py'), 'w') as f:
             f.write(f"C_2FA_POLICY = '{policy}'\n")
+        # 'required' and 'optional' have the same length: in the same second Python would take the old bytecode (mtime and size)
+        shutil.rmtree(server.path('etc', '__pycache__'), ignore_errors=True)
         server.start()
 
         # The same session, without a new login

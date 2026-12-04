@@ -1,5 +1,6 @@
 /*
- * Table "Objects" of the deployment page (docs/bugfixes/deployment-objects-table.md, docs/features/web-ui-deployment-page.md#objects)
+ * Table "Objects" of the deployment page (docs/bugfixes/deployment-objects-table.md, docs/features/web-ui-deployment-page.md#objects).
+ * The dialog of an object: pages/object-dialog.js
  *
  * The rows come from the JSON block #deployment-objects (and GET /api/deployment_objects/{id}). Objects are identified
  * by these values, never by the HTML of a cell. Which switch can be used is decided by the server (`can_change`).
@@ -7,6 +8,7 @@
 import { get_json, post_json } from '../app/api.js';
 import { show_error, toast } from '../app/dialogs.js';
 import { escape_html, read_json } from '../app/dom.js';
+import { show_object } from './object-dialog.js';
 
 
 function plural(count, word) {
@@ -34,7 +36,23 @@ function source_only_formatter(value) {
 }
 
 
-export function init_objects() {
+function property_count(row) {
+    return Object.keys(row.properties || {}).length;
+}
+
+
+// A button in each row with the number of properties: the dialog of the object (pages/object-dialog.js)
+function properties_formatter(value, row) {
+    const count = property_count(row);
+    return `<button type="button" class="btn btn-sm btn-outline-secondary obj-properties" title="Details, properties, source and steps" aria-label="Details and properties (${count})">`
+        + `<i class="bi bi-card-list" aria-hidden="true"></i> ${count}</button>`;
+}
+
+
+/**
+ * @param options   show_log({runId, logType, title}): the log dialog of the page, for the steps of an object
+ */
+export function init_objects(options = {}) {
 
     const page = read_json('deployment-objects');
     if (!page) {
@@ -57,6 +75,18 @@ export function init_objects() {
             // Set up while hidden: the header gets its width now
             $table.bootstrapTable('resetView');
         }
+    }
+
+
+    // New rows without losing sorting, filters and the page (live updates, docs/features/web-ui-live-updates.md).
+    // Returns the number of objects.
+    async function refresh() {
+        const data = await get_json(`/api/deployment_objects/${page.meta_file_id}`);
+        const page_number = $table.bootstrapTable('getOptions').pageNumber;
+        $table.bootstrapTable('load', data.objects);
+        $table.bootstrapTable('selectPage', Math.min(page_number, $table.bootstrapTable('getOptions').totalPages || 1));
+        show_table(data.objects.length);
+        return data.objects.length;
     }
 
 
@@ -158,12 +188,14 @@ export function init_objects() {
             {field: 'ready', title: 'Ready', formatter: ready_formatter, events: {'change .obj-ready': (event, value, row) => set_ready(event.target, row)}},
             {field: 'level', title: 'Level', sortable: true, filterControl: 'select'},
             {field: 'prod_lib', title: 'Production library', sortable: true, filterControl: 'input'},
-            {field: 'lib', title: 'Target library', sortable: true, filterControl: 'input'},
+            {field: 'lib', title: 'Source library', sortable: true, filterControl: 'input'},
             {field: 'name', title: 'Name', sortable: true, filterControl: 'input'},
             {field: 'type', title: 'Type', sortable: true, filterControl: 'select'},
             {field: 'attribute', title: 'Attribute', sortable: true, filterControl: 'select'},
             {field: 'source_only', title: 'Source only', sortable: true, filterControl: 'select', formatter: source_only_formatter},
             {field: 'status', title: 'Status', sortable: true, filterControl: 'select', formatter: status_formatter},
+            {field: 'properties', title: 'Properties', formatter: properties_formatter,
+             events: {'click .obj-properties': (event, value, row) => show_object(page.meta_file_id, row, {on_saved: refresh, show_log: options.show_log})}},
         ],
     });
 
@@ -173,16 +205,5 @@ export function init_objects() {
         });
     }
 
-    // New rows without losing sorting, filters and the page (live updates, docs/features/web-ui-live-updates.md).
-    // Returns the number of objects.
-    return {
-        refresh: async () => {
-            const data = await get_json(`/api/deployment_objects/${page.meta_file_id}`);
-            const page_number = $table.bootstrapTable('getOptions').pageNumber;
-            $table.bootstrapTable('load', data.objects);
-            $table.bootstrapTable('selectPage', Math.min(page_number, $table.bootstrapTable('getOptions').totalPages || 1));
-            show_table(data.objects.length);
-            return data.objects.length;
-        },
-    };
+    return {refresh};
 }

@@ -63,9 +63,12 @@ Administrators maintain users, roles and permissions in the web app (`Administra
 | `change check error` | Turn the error check of a step on or off | stage |
 | `cancel workflow` | Cancel a deployment | workflow |
 | `edit-custom-data` | Edit the [editable fields](workflow.md#editable-custom-fields) of the custom data | workflow |
+| `edit-current-workflow` | Change a deployment which is under way: the [properties of its objects](features/object-properties-in-web-app.md) (needs a recent code of the two-factor authentication) | workflow |
 | `4-eyes check` | Approve a stage with `four_eyes_check` before it runs ([four-eyes check](#four-eyes-check)) | general, workflow, stage |
 
 `start workflow` and `edit-custom-data` let users set custom data. If your steps use custom data, limit it with [`create_fields`](workflow.md#create-fields) and only give these permissions to trusted users (see [DB deployment](db-deployment.md#security)).
+
+`edit-current-workflow` lets users run commands: properties like `SET_LIBL` and `remote-base-dir` go into the commands of the steps (`scripts/obi.py`) as they are. Only give it to people who may run commands as the user of the steps anyway.
 
 
 ## Configuration file
@@ -112,7 +115,7 @@ Administrators maintain users, roles and permissions in the web app (`Administra
     },
     "admin": {
       "permissions": {
-        "general": ["admin", "read", "start workflow", "run", "change check error", "cancel workflow", "edit-custom-data"]
+        "general": ["admin", "read", "start workflow", "run", "change check error", "cancel workflow", "edit-custom-data", "edit-current-workflow"]
       }
     }
   }
@@ -131,7 +134,7 @@ A stage with `four_eyes_check: true` in the [workflow](workflow.md#stage-attribu
 
 * Approve: permission `4-eyes check` for the stage, not the user who created the deployment.
 * Run (also schedule): not the user who approved it.
-* The approval is for the deployment as it is: a change of the object list, the selection of objects or the custom data makes it invalid (history entry `approval_invalid`). After the stage has finished, a new run needs a new approval.
+* The approval is for the deployment as it is: a change of the object list, the selection of objects, the properties of objects (except `db_deployment`, set by the DB deployment) or the custom data makes it invalid (history entry `approval_invalid`). After the stage has finished, a new run needs a new approval.
 
 The permission `deploy` of older versions has no effect and isn't offered anymore.
 

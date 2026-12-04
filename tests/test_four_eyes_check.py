@@ -102,6 +102,64 @@ def test_change_after_the_approval_needs_a_new_one(server):
     assert creator.run_stage(deployment, 'PROD')[0] == 200
 
 
+def test_change_of_object_properties_after_the_approval_needs_a_new_one(server):
+
+    from test_web_pages import add_objects
+
+    finish_all(server)
+    creator, deployment = ready_for_prod(server)
+    add_objects(server, deployment, [(1, 'orders', 'new')])
+    assert approve(server.client('checker'), deployment)[0] == 200
+
+    db = sqlite3.connect(os.path.join(server.directory, 'var', 'app.sqlite'), timeout=10)
+    object_id = db.execute("SELECT id FROM deploy_objects WHERE meta_file_id = ?", (deployment,)).fetchone()[0]
+
+    # Set by the DB deployment while the deployment runs: not part of the approval
+    db.execute("UPDATE deploy_objects SET properties = ? WHERE id = ?", (json.dumps({'db_deployment': 'prepared'}), object_id))
+    db.commit()
+    db.close()
+    status, body = creator.run_stage(deployment, 'PROD')
+    assert not (status == 409 and 'changed' in body['message']), body
+    creator.wait_for_stage(deployment, 'PROD')
+
+    finish_all(server)
+    creator, deployment = ready_for_prod(server)
+    add_objects(server, deployment, [(1, 'orders', 'new')])
+    assert approve(server.client('checker'), deployment)[0] == 200
+    object_id = creator.get_deployment(deployment)['objects'][0]['id']
+
+    status, _, text = server.client('boss').request('PATCH', f"/api/v2/deployments/{deployment}/objects/{object_id}", body={'properties': {'SET_LIBL': 'x'}})
+    assert status == 200, text
+    assert 'approval_invalid' in history(server, deployment)
+
+    status, body = creator.run_stage(deployment, 'PROD')
+    assert status == 409 and 'changed' in body['message']
+
+
+
+def test_change_of_the_level_of_an_object_after_the_approval_needs_a_new_one(server):
+
+    from test_web_pages import add_objects
+
+    finish_all(server)
+    creator, deployment = ready_for_prod(server)
+    add_objects(server, deployment, [(1, 'orders', 'new')])
+    assert approve(server.client('checker'), deployment)[0] == 200
+    object_id = creator.get_deployment(deployment)['objects'][0]['id']
+
+    # The level isn't part of the content hash: the approval becomes invalid all the same
+    status, _, text = server.client('boss').request('PATCH', f"/api/v2/deployments/{deployment}/objects/{object_id}", body={'level': 4})
+    assert status == 200, text
+    assert 'approval_invalid' in history(server, deployment)
+
+    status, body = creator.run_stage(deployment, 'PROD')
+    assert status == 409, body
+
+    assert approve(server.client('checker2'), deployment)[0] == 200
+    assert creator.run_stage(deployment, 'PROD')[0] == 200
+
+
+
 def test_permission_for_the_stage(server):
 
     finish_all(server)

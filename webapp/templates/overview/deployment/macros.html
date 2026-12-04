@@ -118,6 +118,13 @@
       <label class="form-check-label" for="check-error-{{ step.id }}">Check error</label>
       {%- if not step.can_change_check.allowed %}<span class="ir-reason">{{ step.can_change_check.reason }}</span>{% endif %}
     </div>
+    {%- if step.settings %}
+    <dl class="ir-step-settings">
+      {%- for label, value in step.settings %}
+      <div><dt>{{ label }}</dt> <dd>{{ value }}</dd></div>
+      {%- endfor %}
+    </dl>
+    {%- endif %}
     {%- if step.runs | length > 1 %}
     <div class="ir-step-runs">
       <h4>Earlier runs</h4>

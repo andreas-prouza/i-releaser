@@ -7,6 +7,7 @@ Nothing here is HTML.
 """
 from datetime import datetime, timedelta
 
+from etc import constants
 from modules import current_user, four_eyes, meta_file, permissions, permission_config, processing_job, stage_status
 from modules.db import processing_job_data, processing_user_data
 from modules.job_status import Status as Job_Status
@@ -290,8 +291,35 @@ def get_step(stage, action_dict: dict, sequence: str, check_error: dict, deploym
         'sub_collapsed': len(sub_actions) > COLLAPSE_SUB_STEPS and not sub_failed,
         'parallel': bool(action_dict.get('parallel')),
         'parallel_group': action_dict.get('parallel_group'),
+        'settings': get_step_settings(action_dict),
         'search': f"{action_dict.get('processing_step') or ''} {cmd}".lower(),
     }
+
+
+
+def get_step_settings(action_dict: dict) -> list[tuple[str, str]]:
+    """How a step runs (docs/workflow.md#step-actions), with the defaults filled in: why a step timed out or failed with output on stderr"""
+
+    environment = (action_dict.get('environment') or '').upper()
+    settings = []
+
+    if environment in ('PASE', 'QSYS'):
+        timeout = action_dict.get('timeout_seconds')
+        default = timeout is None
+        if default:
+            timeout = constants.C_COMMAND_TIMEOUT_SECONDS
+        text = f"{timeout} s" if timeout else 'none'
+        settings.append(('Timeout', f"{text} (default)" if default else text))
+
+        fail_on_stderr = action_dict.get('fail_on_stderr') is None or bool(action_dict.get('fail_on_stderr'))
+        settings.append(('Output on stderr', 'fails the step' if fail_on_stderr else "doesn't fail the step"))
+
+    settings.append(('New job', 'yes' if action_dict.get('run_in_new_job') else 'no'))
+
+    if action_dict.get('cwd'):
+        settings.append(('Directory', str(action_dict['cwd'])))
+
+    return settings
 
 
 

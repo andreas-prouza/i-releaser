@@ -29,6 +29,7 @@
                     "change check error",
                     "cancel workflow",
                     "edit-custom-data",
+                    "edit-current-workflow",
                     "deploy",
                     "4-eyes check"
                   ]
@@ -51,6 +52,7 @@
                           "change check error",
                           "cancel workflow",
                           "edit-custom-data",
+                          "edit-current-workflow",
                           "deploy",
                           "4-eyes check"
                         ]
@@ -69,6 +71,7 @@
                             "change check error",
                             "cancel workflow",
                             "edit-custom-data",
+                            "edit-current-workflow",
                             "deploy",
                             "4-eyes check"
                           ]
@@ -106,6 +109,7 @@
                     "change check error",
                     "cancel workflow",
                     "edit-custom-data",
+                    "edit-current-workflow",
                     "deploy",
                     "4-eyes check"
                   ]
@@ -128,6 +132,7 @@
                           "change check error",
                           "cancel workflow",
                           "edit-custom-data",
+                          "edit-current-workflow",
                           "deploy",
                           "4-eyes check"
                         ]
@@ -146,6 +151,7 @@
                             "change check error",
                             "cancel workflow",
                             "edit-custom-data",
+                            "edit-current-workflow",
                             "deploy",
                             "4-eyes check"
                           ]

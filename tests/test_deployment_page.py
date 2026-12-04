@@ -538,6 +538,18 @@ def test_steps_need_read(server, boss):
 # Objects, empty values, custom template
 #-----------------------------------------------------------------------------------------------
 
+def set_object_properties(server, deployment: int, name: str, properties: dict, source: str|None=None) -> None:
+
+    import sqlite3
+
+    db = sqlite3.connect(os.path.join(server.directory, 'var', 'app.sqlite'), timeout=10)
+    db.execute("UPDATE deploy_objects SET properties = ?, source = ? WHERE meta_file_id = ? AND name = ?",
+               (json.dumps(properties), source, deployment, name))
+    db.commit()
+    db.close()
+
+
+
 def test_deployment_objects(server, boss):
 
     from test_web_pages import add_objects, OBJECTS
@@ -552,10 +564,309 @@ def test_deployment_objects(server, boss):
         assert len(data['objects']) == len(OBJECTS)
         assert data['meta_file_id'] == deployment
         row = data['objects'][0]
-        assert set(row) >= {'id', 'ready', 'level', 'prod_lib', 'lib', 'name', 'type', 'attribute', 'source_only', 'status', 'status_view', 'can_change'}
+        assert set(row) >= {'id', 'ready', 'level', 'prod_lib', 'lib', 'name', 'type', 'attribute', 'source_only', 'source', 'properties', 'status', 'status_view', 'can_change'}
         assert set(row['status_view']) >= {'kind', 'icon', 'text'}
+        assert row['properties'] == {}
+
+        # Properties as stored (JSON), shown in the dialog of the objects table
+        set_object_properties(server, deployment, 'orders', {'SET_LIBL': 'devlib prodlib', 'remote-base-dir': '/src'})
+        data = json.loads(boss.request('GET', f"/api/deployment_objects/{deployment}")[2])
+        orders = next(o for o in data['objects'] if o['name'] == 'orders')
+        assert orders['properties'] == {'SET_LIBL': 'devlib prodlib', 'remote-base-dir': '/src'}
 
         assert server.client('stranger').get(f"/api/deployment_objects/{deployment}")[0] == 403
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
+def patch_object(client, deployment: int, object_id: int, change) -> tuple[int, dict]:
+    status, _, text = client.request('PATCH', f"/api/v2/deployments/{deployment}/objects/{object_id}", body=change)
+    return status, json.loads(text) if text else {}
+
+
+def put_properties(client, deployment: int, object_id: int, properties) -> tuple[int, dict]:
+    return patch_object(client, deployment, object_id, {'properties': properties})
+
+
+def objects_by_name(client, deployment: int) -> dict:
+    return {o['name']: o for o in json.loads(client.get(f"/api/deployment_objects/{deployment}")[2])['objects']}
+
+
+def history_of(server, deployment: int) -> list[tuple]:
+    import sqlite3
+    with sqlite3.connect(os.path.join(server.directory, 'var', 'app.sqlite')) as conn:
+        return conn.execute("SELECT action, details FROM processing_users WHERE meta_file_id = ? ORDER BY id", (deployment,)).fetchall()
+
+
+
+def test_edit_object_properties(server, boss):
+
+    from test_web_pages import add_objects
+
+    deployment = fresh(boss, 'seq_wf')
+    try:
+        add_objects(server, deployment)
+        # Set by the DB deployment: kept, can't be changed
+        set_object_properties(server, deployment, 'orderd', {'SET_LIBL': 'old', 'db_deployment': 'prepared'})
+        objects = objects_by_name(boss, deployment)
+        orderd = objects['orderd']
+        assert orderd['edit_reason'] is None
+
+        status, body = put_properties(boss, deployment, orderd['id'], {'SET_LIBL': 'liblist devlib prodlib', 'remote-base-dir': 'builds/<x>'})
+        assert status == 200, body
+        assert body['properties'] == {'SET_LIBL': 'liblist devlib prodlib', 'remote-base-dir': 'builds/<x>', 'db_deployment': 'prepared'}
+        assert body['level'] == 2
+        assert objects_by_name(boss, deployment)['orderd']['properties'] == body['properties']
+        assert ('edit_object', 'Changed object devlib/orderd(file): properties SET_LIBL, remote-base-dir') in history_of(server, deployment)
+
+        # Unchanged: no history entry
+        before = len(history_of(server, deployment))
+        assert put_properties(boss, deployment, orderd['id'], {'SET_LIBL': 'liblist devlib prodlib', 'remote-base-dir': 'builds/<x>'})[0] == 200
+        assert len(history_of(server, deployment)) == before
+
+        # Wrong input
+        assert put_properties(boss, deployment, orderd['id'], {'db_deployment': 'deployed'})[0] == 422
+        assert put_properties(boss, deployment, orderd['id'], ['a'])[0] == 422
+        assert put_properties(boss, deployment, orderd['id'], {' ': 'x'})[0] == 422
+        assert put_properties(boss, deployment, orderd['id'], {'big': 'x' * 20000})[0] == 422
+        assert put_properties(boss, deployment, 999999, {})[0] == 404
+        assert patch_object(boss, deployment, orderd['id'], {})[0] == 422
+        assert objects_by_name(boss, deployment)['orderd']['properties']['db_deployment'] == 'prepared'
+
+        # A finished object
+        orders = objects['orders']
+        assert orders['edit_reason'] == 'The object is finished'
+        assert put_properties(boss, deployment, orders['id'], {'a': 1})[0] == 409
+
+        # Without the permission edit-current-workflow (run and read only)
+        runner = server.client('runner')
+        assert objects_by_name(runner, deployment)['orderd']['edit_reason'] == "Needs the permission 'edit-current-workflow'"
+        assert put_properties(runner, deployment, orderd['id'], {'a': 1})[0] == 403
+        assert put_properties(server.client('stranger'), deployment, orderd['id'], {'a': 1})[0] == 403
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")
+
+    # A canceled deployment
+    assert objects_by_name(boss, deployment)['orderd']['edit_reason'] == 'The deployment is canceled'
+    assert put_properties(boss, deployment, orderd['id'], {'a': 1})[0] == 409
+
+
+
+def test_edit_object_level(server, boss):
+
+    from test_web_pages import add_objects
+
+    deployment = fresh(boss, 'seq_wf')
+    try:
+        add_objects(server, deployment)
+        orderd = objects_by_name(boss, deployment)['orderd']
+        assert orderd['level'] == 2
+
+        status, body = patch_object(boss, deployment, orderd['id'], {'level': 5})
+        assert status == 200, body
+        assert body['level'] == 5
+        assert objects_by_name(boss, deployment)['orderd']['level'] == 5
+        assert ('edit_object', 'Changed object devlib/orderd(file): level 2 → 5') in history_of(server, deployment)
+
+        # Level and properties in one change: one history entry
+        status, body = patch_object(boss, deployment, orderd['id'], {'level': 1, 'properties': {'SET_LIBL': 'x'}})
+        assert status == 200, body
+        assert ('edit_object', 'Changed object devlib/orderd(file): level 5 → 1; properties SET_LIBL') in history_of(server, deployment)
+
+        # Not a whole number from 0 to 999 (not "2", not 2.5, not true)
+        for level in [-1, 1000, '2', 2.5, True]:
+            assert patch_object(boss, deployment, orderd['id'], {'level': level})[0] == 422, level
+        assert objects_by_name(boss, deployment)['orderd']['level'] == 1
+
+        assert patch_object(server.client('runner'), deployment, orderd['id'], {'level': 3})[0] == 403
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
+def meta_dir_of(server, client, deployment: int) -> str:
+    meta_dir = client.get_deployment(deployment)['general']['meta_dir']
+    return meta_dir if os.path.isabs(meta_dir) else os.path.join(server.directory, meta_dir)
+
+
+def write_source(server, client, deployment: int, source: str, text) -> None:
+    path = os.path.join(meta_dir_of(server, client, deployment), 'src', source)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'wb' if isinstance(text, bytes) else 'w') as f:
+        f.write(text)
+
+
+def object_details(client, deployment: int, object_id: int, path: str='') -> tuple[int, dict]:
+    status, _, text = client.get(f"/api/v2/deployments/{deployment}/objects/{object_id}{path}")
+    return status, json.loads(text)
+
+
+
+def test_object_details(server, boss):
+
+    import sqlite3
+    from test_web_pages import add_objects
+
+    deployment = fresh(boss, 'seq_wf')
+    try:
+        # An object named like the command of the steps of seq_wf (`echo quick`)
+        add_objects(server, deployment, [(1, 'quick', 'new'), (1, 'orders', 'new')])
+        db = sqlite3.connect(os.path.join(server.directory, 'var', 'app.sqlite'), timeout=10)
+        db.execute("UPDATE stages SET lib_replacement_necessary = 1, lib_mapping = ? WHERE meta_file_id = ? AND name = 'START'",
+                   (json.dumps({'prodlib': 'testlib'}), deployment))
+        db.commit()
+        db.close()
+        assert boss.run_stage(deployment, 'START')[0] == 200
+        boss.wait_for_stage(deployment, 'START')
+
+        objects = objects_by_name(boss, deployment)
+        status, details = object_details(boss, deployment, objects['quick']['id'])
+        assert status == 200, details
+
+        # START maps the production library, PROD doesn't; END has no steps
+        assert [(t['stage'], t['library'], t['mapped']) for t in details['targets']] == [('START', 'testlib', True), ('PROD', 'prodlib', False)]
+
+        assert details['steps_total'] == 2
+        start = next(step for step in details['steps'] if step['stage'] == 'START')
+        assert (start['step'], start['cmd'], start['status']) == ('quick', 'echo quick', 'finished')
+        assert start['last_run']['has_output']
+        assert next(step for step in details['steps'] if step['stage'] == 'PROD')['last_run'] is None
+
+        # The name as a whole word: `orders` is in no command
+        assert object_details(boss, deployment, objects['orders']['id'])[1]['steps'] == []
+
+        assert details['has_source'] is False and details['previous'] is None
+        assert object_details(boss, deployment, 999999)[0] == 404
+        assert object_details(server.client('stranger'), deployment, objects['quick']['id'])[0] == 200
+        assert object_details(server.client('intern'), deployment, objects['quick']['id'])[0] == 200
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
+def test_object_source_and_changes(server, boss):
+
+    from test_web_pages import add_objects
+
+    # Deployed before: the object is finished
+    first = fresh(boss, 'seq_wf')
+    add_objects(server, first, [(1, 'orders', 'finished')])
+    set_object_properties(server, first, 'orders', {}, source='qddssrc/orders.pf')
+    write_source(server, boss, first, 'qddssrc/orders.pf', 'A          R ORDERR\nA            ID             9P 0\n')
+    boss.post(f"/api/cancel_deployment/{first}")
+
+    deployment = fresh(boss, 'seq_wf')
+    try:
+        add_objects(server, deployment, [(1, 'orders', 'new'), (1, 'nocopy', 'new'), (1, 'binary', 'new'), (1, 'outside', 'new')])
+        set_object_properties(server, deployment, 'orders', {}, source='qddssrc/orders.pf')
+        set_object_properties(server, deployment, 'nocopy', {}, source='qddssrc/nocopy.pf')
+        set_object_properties(server, deployment, 'binary', {}, source='bin/binary.savf')
+        set_object_properties(server, deployment, 'outside', {}, source='../compile-list.json')
+        write_source(server, boss, deployment, 'qddssrc/orders.pf', 'A          R ORDERR\nA            ID             9P 0\nA            <NAME>        30A\n')
+        write_source(server, boss, deployment, 'bin/binary.savf', b'\x00\x01binary')
+        objects = objects_by_name(boss, deployment)
+
+        details = object_details(boss, deployment, objects['orders']['id'])[1]
+        assert details['has_source'] is True
+        assert details['previous']['meta_file_id'] == first
+
+        status, source = object_details(boss, deployment, objects['orders']['id'], '/source')
+        assert status == 200, source
+        assert source['text'].endswith('<NAME>        30A\n') and source['binary'] is False and source['truncated'] is False
+
+        status, source = object_details(boss, deployment, objects['orders']['id'], '/source?compare=true')
+        assert status == 200, source
+        assert source['previous']['found'] is True
+        assert '+A            <NAME>        30A' in source['previous']['diff']
+        assert source['previous']['diff'].startswith('--- Version ')
+
+        assert object_details(boss, deployment, objects['binary']['id'], '/source')[1]['binary'] is True
+        assert object_details(boss, deployment, objects['nocopy']['id'])[1]['has_source'] is False
+        assert object_details(boss, deployment, objects['nocopy']['id'], '/source')[0] == 404
+        # Only files inside src of the deployment
+        assert object_details(boss, deployment, objects['outside']['id'], '/source')[0] == 404
+
+        # Not logged in
+        assert server.client(None).get(f"/api/v2/deployments/{deployment}/objects/{objects['orders']['id']}/source")[0] == 401
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
+def test_compile_list(server, boss):
+
+    from test_web_deployment import cancel_open_deployments
+
+    cancel_open_deployments(boss, 'seq')
+    compiles = [
+        {'level': 0, 'sources': [{'source': 'qrpglesrc/ord001.pgm.sqlrpgle', 'cmds': [{'cmd': 'CRTSQLRPGI OBJ(devlib/ord001)', 'status': 'success'},
+                                                                                      {'cmd': 'CHGOBJOWN ...', 'status': 'success', 'ignore': True}]},
+                                 {'source': 'qddssrc/orders.pf', 'cmds': []}]},
+        {'level': 1, 'sources': ['qrpglesrc/<plain>.rpgle']},
+        'not a level',
+    ] + [{'level': 2, 'sources': [{'source': f"src/s{i:03}.rpgle"} for i in range(60)]}]
+    status, _, text = boss.request('POST', '/api/v2/deployments', body={'workflow': 'seq_wf', 'compiles': compiles})
+    assert status == 201, text
+    deployment = json.loads(text)['general']['id']
+
+    try:
+        assert 'id="compile-list"' in page_of(boss, deployment)
+
+        status, _, text = boss.get(f"/api/v2/deployments/{deployment}/compile-list?limit=50")
+        data = json.loads(text)
+        assert status == 200, data
+        assert data['total'] == 64
+        assert len(data['items']) == 50 and data['next_cursor']
+        assert data['items'][0] == {'level': 0, 'source': 'qrpglesrc/ord001.pgm.sqlrpgle', 'raw': None,
+                                    'cmds': [{'cmd': 'CRTSQLRPGI OBJ(devlib/ord001)', 'status': 'success', 'ignore': False},
+                                             {'cmd': 'CHGOBJOWN ...', 'status': 'success', 'ignore': True}]}
+        assert data['items'][2] == {'level': 1, 'source': 'qrpglesrc/<plain>.rpgle', 'cmds': [], 'raw': None}
+        assert data['items'][3]['raw'] == '"not a level"'
+
+        rest = json.loads(boss.get(f"/api/v2/deployments/{deployment}/compile-list?limit=50&cursor={data['next_cursor']}")[2])
+        assert len(rest['items']) == 14 and rest['next_cursor'] is None
+
+        # Search in source and commands, all words
+        found = json.loads(boss.get(f"/api/v2/deployments/{deployment}/compile-list?search=crtsqlrpgi%20devlib")[2])
+        assert found['total'] == 1
+        # Not the names of the fields
+        assert json.loads(boss.get(f"/api/v2/deployments/{deployment}/compile-list?search=cmds")[2])['total'] == 0
+
+        assert boss.get(f"/api/v2/deployments/{deployment}/compile-list?limit=0")[0] == 422
+        assert server.client('stranger').get(f"/api/v2/deployments/{deployment}/compile-list")[0] == 200
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")
+
+    # Without compile list: no section, 404
+    deployment = fresh(boss, 'seq_wf')
+    try:
+        assert 'id="compile-list"' not in page_of(boss, deployment)
+        assert boss.get(f"/api/v2/deployments/{deployment}/compile-list")[0] == 404
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
+def test_step_settings(server, boss):
+    """How a step runs, with the defaults filled in (web_modules/deployment_view.get_step_settings)"""
+
+    import sqlite3
+
+    deployment = fresh(boss, 'seq_wf')
+    try:
+        stage_id = boss.get_stages(deployment)['START']['id']
+        db = sqlite3.connect(os.path.join(server.directory, 'var', 'app.sqlite'), timeout=10)
+        db.execute("UPDATE actions SET timeout_seconds = 30, fail_on_stderr = 0, run_in_new_job = 1, cwd = '/tmp/<x>' WHERE stage_id = ?", (stage_id,))
+        db.commit()
+        db.close()
+
+        part = text_of(boss.get(f"/show_details/{deployment}/stage/{stage_id}", headers=HTML)[2])
+        assert "Timeout 30 s Output on stderr doesn't fail the step New job yes Directory /tmp/<x>" in part
+
+        prod = text_of(boss.get(f"/show_details/{deployment}/stage/{boss.get_stages(deployment)['PROD']['id']}", headers=HTML)[2])
+        assert 'Output on stderr fails the step New job no' in prod
+        assert re.search(r'Timeout (none|\d+ s) \(default\)', prod)
     finally:
         boss.post(f"/api/cancel_deployment/{deployment}")
 
@@ -568,7 +879,8 @@ def test_page_without_none_and_microseconds(boss):
         page = page_of(boss, deployment)
         visible = text_of(re.sub(r'<script.*?</script>', '', page, flags=re.S))
 
-        assert 'None' not in visible
+        # The button `None ready` is in the hidden table, for objects added later (docs/bugfixes/objects-added-later-not-shown.md)
+        assert not re.search(r'None(?! ready)', visible)
         assert not re.search(r'\d\d:\d\d:\d\d\.\d', visible)
         assert 'Projekt' not in visible
     finally:

@@ -87,6 +87,7 @@ If moving an object fails, the objects moved so far are moved back.
 * Whoever can set the custom data decides which production tables are replaced and which SQL runs:
   * `start workflow`, if `$.db_deployment` is in the [`create_fields`](workflow.md#create-fields) of the workflow;
   * `edit-custom-data`, if `$.db_deployment` is in the `editable_fields` of the workflow.
+* The property `db_deployment` of the deploy objects (`prepared`, `deployed`) is shown on the deployment page, but can't be changed there ([properties of objects](features/object-properties-in-web-app.md)).
 * Library and table names have to be valid system names. They are checked before they are used in CL commands.
 * For workflows with a DB deployment, only give these permissions to people who may change the production database anyway.
   Review the configuration before `db-prepare`: it logs the mapping of all columns.

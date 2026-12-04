@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 from typing import Callable
 
 # Before meta_file (the import order of the modules of a deployment)
@@ -357,6 +358,98 @@ def set_objects_ready(meta_file_id: int, objects: list[dict], ready: bool) -> di
         four_eyes.invalidate_if_changed(mf, f"{changed} objects ready={ready}")
 
     return {'changed': changed, 'finished': finished}
+
+
+
+MAX_PROPERTIES_SIZE = 16 * 1024
+MAX_LEVEL = 999
+
+
+def change_object(meta_file_id: int, object_id: int, level: int|None=None, properties: dict|None=None, confirm: Callable[[], None]|None=None) -> dict:
+    """
+    Changes the level and/or the properties of an object (docs/features/object-properties-in-web-app.md,
+    docs/features/object-details-in-web-app.md). Properties go into commands (e.g. `SET_LIBL` in scripts/obi.py):
+    permission `edit-current-workflow`.
+
+    Args:
+        level: The order of the deployment (0 to MAX_LEVEL), None: unchanged
+        properties: All properties without `db_deployment`, which only the DB deployment sets: it's kept as it is. None: unchanged
+        confirm: Runs after the check of the permission, e.g. the check of a recent code of the two-factor authentication
+
+    Returns:
+        dict: id, level and properties as stored
+    """
+
+    from modules.db_deployment.objects import C_PROPERTY
+
+    if level is None and properties is None:
+        raise errors.Invalid_Input_Error("Nothing to change: give 'level' or 'properties'")
+
+    if level is not None and (isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= MAX_LEVEL):
+        raise errors.Invalid_Input_Error(f"'level' has to be a number from 0 to {MAX_LEVEL}")
+
+    if properties is not None:
+        if not isinstance(properties, dict):
+            raise errors.Invalid_Input_Error("'properties' has to be a JSON object")
+
+        if any(not isinstance(key, str) or key.strip() == '' for key in properties):
+            raise errors.Invalid_Input_Error("The names of the properties can't be empty")
+
+        if C_PROPERTY in properties:
+            raise errors.Invalid_Input_Error(f"'{C_PROPERTY}' is set by the DB deployment and can't be changed")
+
+        if len(json.dumps(properties)) > MAX_PROPERTIES_SIZE:
+            raise errors.Invalid_Input_Error(f"The properties are too large (at most {MAX_PROPERTIES_SIZE // 1024} KB)")
+
+    mf = load(meta_file_id)
+    permission_config.check_user_permission(Action.EDIT_CURRENT_WORKFLOW, mf.workflow.name)
+
+    if mf.status in ENDED:
+        raise errors.Conflict_Error(f"Can't change the object because deployment is already in status '{mf.status.value}'.")
+
+    obj = next((o for o in mf.deploy_objects if o.id == object_id), None)
+
+    if obj is None:
+        raise errors.Not_Found_Error(f"Object {object_id} not found in deployment {meta_file_id}")
+
+    if obj.deploy_status == Obj_Status.FINISHED:
+        raise errors.Conflict_Error(f"Can't change the object because object is already in status '{obj.deploy_status.value}'.")
+
+    if confirm is not None:
+        confirm()
+
+    changes = []
+    level_changed = level is not None and level != obj.level
+
+    if level_changed:
+        changes.append(f"level {obj.level} → {level}")
+        obj.level = level
+
+    if properties is not None:
+        new = dict(properties)
+        if C_PROPERTY in (obj.properties or {}):
+            new[C_PROPERTY] = obj.properties[C_PROPERTY]
+
+        old = obj.properties or {}
+        if new != old:
+            # Names only: values can be long
+            changes.append(f"properties {', '.join(sorted(key for key in set(old) | set(new) if old.get(key) != new.get(key)))}")
+            obj.properties = new
+
+    result = {'id': obj.id, 'level': obj.level, 'properties': obj.properties or {}}
+
+    if not changes:
+        return result
+
+    name = f"{obj.lib}/{obj.name}({obj.type})"
+
+    mf.save()
+    # The level isn't part of the content hash of the approvals
+    four_eyes.invalidate_if_changed(mf, f"object {name}: {'; '.join(changes)}", always=level_changed)
+    # After the change: a failed change must not appear in the history
+    processing_user_data.create_action_log(action=action_type.Action_type.EDIT_OBJECT, details=f"Changed object {name}: {'; '.join(changes)}", meta_file=mf)
+
+    return result
 
 
 

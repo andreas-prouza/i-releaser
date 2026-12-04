@@ -1286,6 +1286,29 @@ html .ir-code pre[class*=language-] {
     margin: 0;
 }
 
+/* How a step runs (timeout, stderr, new job, directory) */
+.ir-step-settings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ir-space-1) var(--ir-space-4);
+    margin: 0;
+    font-size: var(--ir-font-size-sm);
+}
+
+.ir-step-settings > div {
+    display: flex;
+    gap: var(--ir-space-1);
+}
+
+.ir-step-settings dt {
+    font-weight: 400;
+    color: var(--ir-muted);
+}
+
+.ir-step-settings dd {
+    margin: 0;
+}
+
 .ir-step-runs h4 {
     margin: 0 0 var(--ir-space-1);
     font-size: var(--ir-font-size-sm);
@@ -1758,4 +1781,97 @@ html .ir-code pre[class*=language-] {
 
 .zebra tr:nth-child(odd) {
     background-color: var(--ir-surface);
+}
+
+
+/* Object dialog of the deployment page (docs/features/object-details-in-web-app.md) */
+.ir-object-section + .ir-object-section {
+    margin-top: var(--ir-space-4);
+    padding-top: var(--ir-space-3);
+    border-top: 1px solid var(--ir-border);
+}
+
+.ir-object-section h3 {
+    margin: 0 0 var(--ir-space-2);
+    font-size: var(--ir-font-size-sm);
+    font-weight: 600;
+}
+
+.ir-object-table {
+    margin: 0;
+    font-size: var(--ir-font-size-sm);
+}
+
+.ir-object-table td,
+.ir-object-table th {
+    padding: var(--ir-space-1) var(--ir-space-2);
+    vertical-align: top;
+}
+
+.ir-object-table code {
+    overflow-wrap: anywhere;
+}
+
+.ir-source {
+    max-height: 60vh;
+    overflow: auto;
+    margin: 0;
+    padding: var(--ir-space-2);
+    background: var(--ir-code-bg);
+    border-radius: 4px;
+    font-family: var(--ir-mono);
+    font-size: var(--ir-font-size-sm);
+    white-space: pre;
+}
+
+/* A line of a unified diff: added, removed, the header of a part */
+.ir-source .d-add {
+    display: block;
+    color: var(--ir-success);
+    background: rgba(var(--ir-success-rgb), 0.1);
+}
+
+.ir-source .d-del {
+    display: block;
+    color: var(--ir-danger);
+    background: rgba(var(--ir-danger-rgb), 0.1);
+}
+
+.ir-source .d-hunk {
+    display: block;
+    color: var(--ir-muted);
+}
+
+.ir-object-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ir-space-2);
+    margin-bottom: var(--ir-space-2);
+}
+
+/* Compile list */
+.ir-compile-list summary {
+    cursor: pointer;
+}
+
+.ir-compile-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ir-space-2);
+    margin: var(--ir-space-2) 0;
+}
+
+.ir-compile-tools input {
+    max-width: 24rem;
+}
+
+.ir-compile-cmds {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ir-compile-cmds li + li {
+    margin-top: var(--ir-space-1);
 }

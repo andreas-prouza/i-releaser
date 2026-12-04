@@ -1194,7 +1194,8 @@ class Meta_File:
         parts = {
           'header': [self.status.value, str(self.update_time), jobs, self.custom_data],
           'flow': [[[stage.id, stage.status.value] for stage in self.stages], jobs],
-          'objects': [[obj['id'], obj['deploy_status'], bool(obj['ready'])] for obj in objects],
+          # Level and properties: they can be changed on the page (docs/features/object-details-in-web-app.md)
+          'objects': [[obj['id'], obj['deploy_status'], bool(obj['ready']), obj['level'], obj['properties']] for obj in objects],
           'activity': [run_history, processing_user_data.get_last_entry(self.id)],
         }
 

@@ -119,6 +119,26 @@
         <div class="ir-card" data-objects-empty{% if has_objects %} hidden{% endif %}>{{ empty_state('This deployment has no objects') }}</div>
     </section>
 
+    {#- Compile list: loaded when it's opened, it can be large (pages/compile-list.js) -#}
+    {%- if has_compile_list %}
+    <section class="ir-section" aria-labelledby="compile-list-title">
+        <details class="ir-card ir-compile-list" id="compile-list">
+            <summary><h2 id="compile-list-title" class="d-inline fs-6 m-0">Compile list</h2> <span class="ir-reason">the sources and build commands the deployment was created with</span></summary>
+            <div class="ir-compile-tools">
+                <input type="search" class="form-control form-control-sm" id="compile-list-search" placeholder="Filter: source, command, status" aria-label="Filter the compile list">
+                <span class="ir-reason" id="compile-list-count" role="status"></span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm ir-object-table">
+                    <thead><tr><th>Level</th><th>Source</th><th>Commands</th></tr></thead>
+                    <tbody id="compile-list-rows"></tbody>
+                </table>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="compile-list-more" hidden>Show more</button>
+        </details>
+    </section>
+    {%- endif %}
+
     {#- Activity -#}
     <section class="ir-section" aria-labelledby="activity-title" data-part="activity">
         <div class="ir-section-head">
@@ -198,6 +218,55 @@
                     </div>
                 </div>
                 <pre class="ir-log wrap" id="log-text" tabindex="0"></pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+{#- An object (pages/deployment-objects.js, docs/features/object-details-in-web-app.md), filled with textContent.
+    Details and properties from the row of the table, the rest from GET /api/v2/deployments/{id}/objects/{object_id} -#}
+<div class="modal fade" id="object-dialog" tabindex="-1" aria-labelledby="object-dialog-title" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="object-dialog-title">Object</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <section class="ir-object-section">
+                    <dl class="ir-kv" id="object-dialog-details"></dl>
+                </section>
+                <section class="ir-object-section" aria-labelledby="object-dialog-targets-title">
+                    <h3 id="object-dialog-targets-title">Library in each stage</h3>
+                    <div id="object-dialog-targets"><p class="ir-reason mb-0">Loading …</p></div>
+                </section>
+                <section class="ir-object-section" aria-labelledby="object-dialog-properties-title">
+                    <h3 id="object-dialog-properties-title">Properties</h3>
+                    <div id="object-dialog-properties">
+                        <div class="ir-code">
+                            <pre><code class="language-json"></code></pre>
+                            <button type="button" class="ir-copy" data-copy aria-label="Copy the properties" title="Copy the properties"><i class="bi bi-copy" aria-hidden="true"></i></button>
+                        </div>
+                    </div>
+                    <p class="ir-reason mb-0" id="object-dialog-no-properties" hidden>This object has no properties</p>
+                </section>
+                <section class="ir-object-section" aria-labelledby="object-dialog-source-title">
+                    <h3 id="object-dialog-source-title">Source</h3>
+                    <div class="ir-object-buttons" id="object-dialog-source-buttons" hidden>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="object-dialog-show-source"><i class="bi bi-file-earmark-code" aria-hidden="true"></i> Show source</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="object-dialog-compare" hidden><i class="bi bi-file-diff" aria-hidden="true"></i> <span></span></button>
+                    </div>
+                    <p class="ir-reason mb-2" id="object-dialog-source-note"></p>
+                    <pre class="ir-source" id="object-dialog-source" tabindex="0" hidden></pre>
+                </section>
+                <section class="ir-object-section" aria-labelledby="object-dialog-steps-title">
+                    <h3 id="object-dialog-steps-title">Steps which name this object</h3>
+                    <div id="object-dialog-steps"><p class="ir-reason mb-0">Loading …</p></div>
+                </section>
+            </div>
+            <div class="modal-footer">
+                <span class="ir-reason me-auto" id="object-dialog-edit-reason"></span>
+                <button type="button" class="btn btn-outline-secondary" id="object-dialog-edit"><i class="bi bi-pencil" aria-hidden="true"></i> Edit level and properties</button>
             </div>
         </div>
     </div>

@@ -367,3 +367,150 @@ def test_buttons_without_permission_do_nothing(server, browser_context, boss):
         watch.assert_clean()
     finally:
         boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
+def test_object_dialog_and_edit(server, browser_context, boss):
+    """docs/features/object-properties-in-web-app.md, docs/features/object-details-in-web-app.md"""
+
+    from test_deployment_page import set_object_properties, write_source
+    from test_web_pages import add_objects
+
+    # Deployed before, with an older source
+    first = fresh(boss, 'seq_wf')
+    add_objects(server, first, [(1, 'quick', 'finished')])
+    set_object_properties(server, first, 'quick', {}, source='qrpglesrc/quick.rpgle')
+    write_source(server, boss, first, 'qrpglesrc/quick.rpgle', 'dcl-s a int(10);\n')
+    boss.post(f"/api/cancel_deployment/{first}")
+
+    deployment = fresh(boss, 'seq_wf')
+    try:
+        # `quick` is named by the command of the steps of seq_wf (`echo quick`)
+        add_objects(server, deployment, [(1, 'quick', 'new'), (1, 'customer', 'finished')])
+        set_object_properties(server, deployment, 'quick', {'SET_LIBL': '<b>liblist</b>', 'db_deployment': 'prepared'}, source='qrpglesrc/quick.rpgle')
+        write_source(server, boss, deployment, 'qrpglesrc/quick.rpgle', 'dcl-s a int(10);\ndcl-s <b> int(10);\n')
+        run(boss, deployment, 'START')
+
+        page, watch = open_page(browser_context, server, f"/show_details/{deployment}")
+
+        # The column is named after what it is
+        assert 'Source library' in page.locator('#object_list thead').inner_text()
+        assert 'Target library' not in page.content()
+
+        row = page.locator('#object_list tbody tr', has_text='quick')
+        row.locator('.obj-properties').click()
+        dialog = page.locator('#object-dialog')
+        dialog.wait_for(state='visible')
+        assert dialog.locator('#object-dialog-title').inner_text() == 'quick.file (pf)'
+        details = dialog.locator('#object-dialog-details').inner_text()
+        assert 'Source library' in details and 'devlib' in details and 'qrpglesrc/quick.rpgle' in details
+        # As text, not as HTML
+        assert '<b>liblist</b>' in dialog.locator('#object-dialog-properties code').inner_text()
+        assert dialog.locator('#object-dialog b').count() == 0
+
+        # Library in each stage, steps which name the object
+        wait_until(page, "!document.getElementById('object-dialog-steps').textContent.includes('Loading')")
+        targets = dialog.locator('#object-dialog-targets').inner_text()
+        assert 'START' in targets and 'PROD' in targets and 'prodlib' in targets
+        steps = dialog.locator('#object-dialog-steps').inner_text()
+        assert 'echo quick' in steps and 'finished' in steps
+
+        # Source and the changes since the previous deployment
+        dialog.locator('#object-dialog-show-source').click()
+        wait_until(page, "!document.getElementById('object-dialog-source').hidden")
+        assert 'dcl-s <b> int(10);' in dialog.locator('#object-dialog-source').inner_text()
+        dialog.locator('#object-dialog-compare').click()
+        wait_until(page, "document.querySelector('#object-dialog-source .d-add') !== null")
+        assert dialog.locator('#object-dialog-source .d-add').first.inner_text() == '+dcl-s <b> int(10);'
+        assert 'Changes since version' in dialog.locator('#object-dialog-source-note').inner_text()
+
+        # The log of a step: the object dialog closes, the log opens
+        dialog.locator('#object-dialog-steps button', has_text='Log').first.click()
+        page.wait_for_selector('#log-dialog.show')
+        assert 'quick' in page.locator('#log-text').inner_text()
+        page.locator('#log-dialog .btn-close').click()
+        page.wait_for_selector('#log-dialog', state='hidden')
+
+        # Edit: db_deployment isn't in the text, it's kept
+        row.locator('.obj-properties').click()
+        dialog.wait_for(state='visible')
+        dialog.locator('#object-dialog-edit').click()
+        text_area = page.locator('#object-properties-input')
+        text_area.wait_for(state='visible')
+        assert 'db_deployment' not in text_area.input_value()
+        assert 'set by the DB deployment' in page.locator('.swal2-html-container').inner_text()
+
+        text_area.fill('not json')
+        page.locator('.swal2-confirm').click()
+        page.wait_for_selector('.swal2-validation-message:visible')
+        assert 'Not valid JSON' in page.locator('.swal2-validation-message').inner_text()
+
+        page.locator('#object-level-input').fill('1000')
+        text_area.fill('{"SET_LIBL": "liblist devlib", "remote-base-dir": "builds/x"}')
+        page.locator('.swal2-confirm').click()
+        wait_until(page, "document.querySelector('.swal2-validation-message').textContent.includes('from 0 to 999')")
+
+        page.locator('#object-level-input').fill('3')
+        page.locator('.swal2-confirm').click()
+        page.wait_for_selector('.swal2-toast')
+        assert page.locator('.swal2-toast .swal2-title').inner_text() == 'Object saved'
+
+        # Back in the dialog with the new values
+        dialog.wait_for(state='visible')
+        wait_until(page, "document.querySelector('#object-dialog-properties code').textContent.includes('builds/x')")
+        assert 'Level\n3' in dialog.locator('#object-dialog-details').inner_text()
+        stored = next(o for o in boss.get_deployment(deployment)['objects'] if o['name'] == 'quick')
+        assert stored['properties'] == {'SET_LIBL': 'liblist devlib', 'remote-base-dir': 'builds/x', 'db_deployment': 'prepared'}
+        assert stored['level'] == 3
+        # Bootstrap ignores Escape until the dialog has opened (it has the focus then)
+        wait_until(page, "document.getElementById('object-dialog').contains(document.activeElement)")
+        page.keyboard.press('Escape')
+        dialog.wait_for(state='hidden')
+
+        # A finished object without source: Edit disabled with the reason
+        page.locator('#object_list tbody tr', has_text='customer').locator('.obj-properties').click()
+        dialog.wait_for(state='visible')
+        assert dialog.locator('#object-dialog-edit').is_disabled()
+        assert dialog.locator('#object-dialog-edit-reason').inner_text() == 'The object is finished'
+        assert dialog.locator('#object-dialog-no-properties').is_visible()
+        wait_until(page, "document.getElementById('object-dialog-source-note').textContent.includes('no source')")
+
+        watch.assert_clean()
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
+def test_compile_list(server, browser_context, boss):
+
+    import json
+
+    from test_web_deployment import cancel_open_deployments
+
+    cancel_open_deployments(boss, 'seq')
+    compiles = [{'level': 0, 'sources': [{'source': f"qrpglesrc/p{i:03}.rpgle", 'cmds': [{'cmd': f"CRTBNDRPG PGM(devlib/p{i:03})", 'status': 'success'}]}
+                                         for i in range(60)] + [{'source': 'qrpglesrc/<b>x</b>.rpgle', 'cmds': []}]}]
+    status, _, text = boss.request('POST', '/api/v2/deployments', body={'workflow': 'seq_wf', 'compiles': compiles})
+    assert status == 201, text
+    deployment = json.loads(text)['general']['id']
+
+    try:
+        page, watch = open_page(browser_context, server, f"/show_details/{deployment}")
+
+        # Loaded when it's opened
+        assert not any('/compile-list?' in r for r in watch.requests)
+        page.locator('#compile-list > summary').click()
+        wait_until(page, "document.getElementById('compile-list-count').textContent === '50 of 61 sources'")
+        assert page.locator('#compile-list-rows tr').count() == 50
+        page.locator('#compile-list-more').click()
+        wait_until(page, "document.getElementById('compile-list-count').textContent === '61 of 61 sources'")
+        assert page.locator('#compile-list-more').is_hidden()
+        assert page.locator('#compile-list-rows b').count() == 0
+
+        page.locator('#compile-list-search').fill('p007')
+        wait_until(page, "document.getElementById('compile-list-count').textContent === '1 of 1 sources'")
+        assert 'CRTBNDRPG PGM(devlib/p007)' in page.locator('#compile-list-rows').inner_text()
+
+        watch.assert_clean()
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")

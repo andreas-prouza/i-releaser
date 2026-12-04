@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 
 ROOT_DIR = os.path.realpath(f"{os.path.dirname(__file__)}/..")
 
-ALL = ['admin', 'read', 'start workflow', 'run', 'cancel workflow', 'edit-custom-data', 'change check error']
+ALL = ['admin', 'read', 'start workflow', 'run', 'cancel workflow', 'edit-custom-data', 'edit-current-workflow', 'change check error']
 
 USERS = {
     'boss': {'permissions': {'general': ALL, 'workflows': {}}},

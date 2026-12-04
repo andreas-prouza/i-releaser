@@ -87,7 +87,13 @@ Found on 2026-11-27, after the update of an installation to 4.1.1:
 
 | Priority | Defect | Type | Found by | Status |
 |---|---|---|---|---|
-| P2 | [Deployment page: objects added while the page is open are not shown](objects-added-later-not-shown.md) | bug (regression) | installation | ready (implemented, the new tests haven't run on Linux yet) |
+| P2 | [Deployment page: objects added while the page is open are not shown](objects-added-later-not-shown.md) | bug (regression) | installation | finished (tests run 2026-12-04: the live updates didn't notice new objects, fixed) |
+
+Found on 2026-12-04:
+
+| Priority | Defect | Type | Found by | Status |
+|---|---|---|---|---|
+| P2 | [`fail_on_stderr: false` is lost when a step is loaded from the database](fail-on-stderr-lost-when-loaded.md) | bug | code review | finished |
 
 Improvements of this review (`docs/features/`):
 

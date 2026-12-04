@@ -115,7 +115,7 @@ Without the permission `run` for that stage the buttons are disabled, with the r
 The requirements of [objects table](../bugfixes/deployment-objects-table.md), and:
 
 * The rows come from `GET /api/deployment_objects/{meta_file_id}` (JSON), so the table can be refreshed without losing sorting, filters and the page.
-* Columns: Ready (switch), Level, Production library, Target library, Name, Type, Attribute, Source only (as check mark), Status (pill).
+* Columns: Ready (switch), Level, Production library, Source library, Name, Type, Attribute, Source only (as check mark), Status (pill), Properties (button with a dialog, see [properties of objects](object-properties-in-web-app.md)).
 * Without objects the section shows `This deployment has no objects`.
 
 ### Activity
@@ -175,7 +175,7 @@ The requirements of [objects table](../bugfixes/deployment-objects-table.md), an
 * Updates without reload: [live updates](web-ui-live-updates.md). Until then the page reloads as today.
 * Stopping a running stage
 * Durations of steps and stages, or a time line of the deployment: only the start of a run is stored (`action_run_history.create_time`)
-* Showing the compile list
+* Showing the compile list (done later: [details of objects](object-details-in-web-app.md))
 
 
 ## Decisions (2026-11-19)

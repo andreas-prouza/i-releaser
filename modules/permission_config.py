@@ -343,7 +343,7 @@ Action = permissions.PermissionAction
 # In the order of the columns: the permissions which are not checked yet at the end
 # `deploy` isn't offered anymore: it has never been checked (docs/features/four-eyes-check.md). Old files may still contain it, it has no effect.
 ORDER = [Action.ADMIN, Action.READ, Action.START_WORKFLOW, Action.RUN_WORKFLOW, Action.CHANGE_CHECK_ERROR, Action.CANCEL_WORKFLOW,
-         Action.EDIT_CUSTOM_DATA, Action.FOUR_EYES_CHECK]
+         Action.EDIT_CUSTOM_DATA, Action.EDIT_CURRENT_WORKFLOW, Action.FOUR_EYES_CHECK]
 
 LEVEL_ACTIONS = {
   'general': [a.value for a in ORDER],

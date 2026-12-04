@@ -4,8 +4,8 @@ person has approved it.
 
 * The approving user has the permission `4-eyes check` for the stage and isn't the one who created the deployment.
 * The user who runs (or schedules) the stage isn't the one who approved it.
-* The approval belongs to the content of the deployment at that time: the object list (with the selection), the custom
-  data and the compile list. A change makes it invalid; the stage needs a new approval.
+* The approval belongs to the content of the deployment at that time: the object list (with the selection and the
+  properties), the custom data and the compile list. A change makes it invalid; the stage needs a new approval.
 * An approval is used by the run of the stage: after it has finished, a new run needs a new approval.
 """
 import datetime
@@ -34,9 +34,22 @@ def is_required(mf, stage) -> bool:
 
 
 
+def get_approved_properties(obj) -> dict:
+    """The properties of an object which belong to the approval. `db_deployment` is set by the steps while the deployment runs."""
+
+    from modules.db_deployment.objects import C_PROPERTY
+
+    return {key: value for key, value in (obj.properties or {}).items() if key != C_PROPERTY}
+
+
+
 def get_content_hash(mf) -> str:
 
-    objects = sorted([obj.prod_lib, obj.lib, obj.name, obj.type, obj.attribute, bool(obj.ready)] for obj in mf.deploy_objects)
+    # Objects without properties as before: their approvals stay valid after an update
+    # (the order of before; dicts can't be compared, so they are sorted as text)
+    objects = sorted(([obj.prod_lib, obj.lib, obj.name, obj.type, obj.attribute, bool(obj.ready)] + ([properties] if (properties := get_approved_properties(obj)) else [])
+                      for obj in mf.deploy_objects),
+                     key=lambda o: (o[:6], json.dumps(o[6:], sort_keys=True, default=str)))
     content = {'objects': objects, 'custom_data': mf.custom_data or {}, 'compiles': mf.get_compile_list()}
     return hashlib.sha256(json.dumps(content, sort_keys=True, default=str).encode('utf-8')).hexdigest()
 
@@ -155,13 +168,19 @@ def mark_used(mf, stage) -> None:
 
 
 
-def invalidate_if_changed(mf, reason: str) -> None:
-    """After a change of the object list, the selection or the custom data: approvals of other content become invalid (recorded in the history)"""
+def invalidate_if_changed(mf, reason: str, always: bool=False) -> None:
+    """After a change of the object list, the selection or the custom data: approvals of other content become invalid (recorded in the history)
+
+    Args:
+        always: All valid approvals, also of the same content hash: a change which isn't part of the hash (the level of an object;
+            in the hash, approvals of all deployments would become invalid with the update)
+    """
 
     current = get_content_hash(mf)
 
     with app_sqlite.get_db_connection() as conn:
-        rows = conn.execute("SELECT id, stage_id FROM stage_approvals WHERE meta_file_id = ? AND status = ? AND content_hash <> ?", (mf.id, VALID, current)).fetchall()
+        rows = conn.execute("SELECT id, stage_id FROM stage_approvals WHERE meta_file_id = ? AND status = ? AND (content_hash <> ? OR ?)",
+                            (mf.id, VALID, current, always)).fetchall()
         if not rows:
             return
         conn.executemany("UPDATE stage_approvals SET status = ? WHERE id = ?", [(INVALID, row['id']) for row in rows])
