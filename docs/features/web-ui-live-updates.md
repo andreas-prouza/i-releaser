@@ -38,7 +38,7 @@ sequenceDiagram
 * The signature gets a third key `parts` with one hash each for `header` (status of the deployment, jobs), `flow` (stages, jobs), `objects` and `activity`. `page` and `stages` stay as they are (OBI extension).
 * The parts of the page are marked (`data-part="header"`, `attention`, `flow`, `activity`). If the hash of a part changes, the script loads the page in the background and replaces only the changed parts. At most one load per second.
 * `objects`: the table is refreshed with its data (`refresh` of bootstrap-table, silent), so sorting, filters and the page stay.
-* Steps of the selected stage: loaded again if `stages[id]` changes. Opened steps and sub-steps stay open (by their id).
+* Steps of the selected stage: loaded again if `stages[id]` changes. Opened steps and sub-steps stay open (by their id). Folded rows and sub-steps keep what the user opened or closed ([collapse sub-steps](web-ui-collapse-sub-steps.md)).
 * The title of the tab follows the status (`erp 6 · failed · i-Releaser`).
 * Nothing is reloaded with `location.reload()`. Open dialogs stay open.
 * **Connection:** if it ends, the script connects again after 2, 5, 10 and then every 30 seconds. Meanwhile the header shows `Reconnecting ...`. After the connection is back, all parts are loaded once.

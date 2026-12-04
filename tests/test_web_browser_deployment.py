@@ -235,6 +235,40 @@ def test_a_step_opened_during_a_refresh_of_the_steps_stays_open(server, browser_
 
 
 
+def test_sub_steps_the_user_collapsed_stay_collapsed(server, browser_context, boss):
+    """docs/features/web-ui-collapse-sub-steps.md: the refresh keeps what the user changed, loading the page again starts with the default"""
+
+    deployment = fresh(boss, 'subfail_wf')
+    try:
+        assert run(boss, deployment, 'START')['status'] == 'failed'
+
+        def folds(page) -> list[bool]:
+            return page.evaluate("[...document.querySelectorAll('#stage-steps details[data-fold-id^=\"sub-\"]')].map((d) => d.open)")
+
+        page, watch = open_page(browser_context, server, f"/show_details/{deployment}")
+        assert steps_open(page)
+        # Only the sub-steps where the stage stopped are open
+        assert folds(page) == [False, True]
+
+        summaries = page.locator('#stage-steps details[data-fold-id^="sub-"] > summary')
+        summaries.nth(1).click()
+        summaries.nth(0).click()
+        assert folds(page) == [True, False]
+
+        page.evaluate("document.getElementById('stage-steps').dataset.old = 'yes'")
+        hide_and_show_the_tab(page)
+        wait_until(page, "!document.getElementById('stage-steps').dataset.old")
+        assert folds(page) == [True, False]
+        watch.assert_clean()
+
+        page.reload()
+        page.wait_for_selector('#stage-steps')
+        assert folds(page) == [False, True]
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
 def test_a_refresh_which_arrives_late_does_not_replace_the_selected_stage(server, browser_context, failed):
     """Select START while the refresh of DEPLOY is loaded: the answer of DEPLOY arrives last and is dropped"""
 

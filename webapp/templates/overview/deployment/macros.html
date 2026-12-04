@@ -142,14 +142,10 @@
   </div>
   {%- if step.sub_steps %}
   <div class="ir-sub-steps">
-    {%- if step.sub_collapsed %}
-    <details class="ir-step-fold">
-      <summary>{{ step.sub_steps | length }} sub-steps</summary>
+    <details class="ir-step-fold" data-fold-id="sub-{{ step.id }}" data-default-open="{{ 'true' if step.sub_open else 'false' }}"{% if step.sub_open %} open{% endif %}>
+      <summary>{{ step.sub_count }} sub-step{{ '' if step.sub_count == 1 else 's' }}</summary>
       {{ step_items(step.sub_steps) }}
     </details>
-    {%- else %}
-    {{ step_items(step.sub_steps) }}
-    {%- endif %}
   </div>
   {%- endif %}
 </div>
@@ -168,7 +164,7 @@
   {{ step_items(item['items']) }}
 </div>
 {%- elif item.kind == 'fold' %}
-<details class="ir-step-fold" data-status="finished">
+<details class="ir-step-fold" data-status="finished" data-fold-id="run-{{ item.id }}" data-default-open="false">
   <summary>{{ item.count }} finished steps</summary>
   {{ step_items(item['items']) }}
 </details>

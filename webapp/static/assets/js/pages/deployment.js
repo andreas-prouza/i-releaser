@@ -133,7 +133,10 @@ function panel_state(steps = panel()) {
         filter: steps?.querySelector('[data-action="filter-steps"]')?.value || '',
         only_problems: steps?.querySelector('[data-action="only-problems"]')?.checked || false,
         open_steps: [...(steps?.querySelectorAll('.ir-step-toggle[aria-expanded="true"]') || [])].map((b) => b.closest('.ir-step').dataset.stepId),
-        folds: [...(steps?.querySelectorAll('details[open]') || [])].map((d) => d.querySelector('.ir-step')?.dataset.stepId).filter(Boolean),
+        // Folds the user opened or closed; the others follow the server (only the current sub-steps are open)
+        folds: [...(steps?.querySelectorAll('details[data-fold-id]') || [])]
+            .filter((d) => d.open !== (d.dataset.defaultOpen === 'true'))
+            .map((d) => ({id: d.dataset.foldId, open: d.open})),
         scroll: steps?.querySelector('.ir-steps-body')?.scrollTop || 0,
     };
 }
@@ -149,11 +152,10 @@ function restore_state(steps, state) {
     if (only) {
         only.checked = state.only_problems;
     }
-    for (const id of state.folds) {
-        const step = steps.querySelector(`.ir-step[data-step-id="${CSS.escape(id)}"]`);
-        const fold = step?.closest('details');
+    for (const {id, open} of state.folds) {
+        const fold = steps.querySelector(`details[data-fold-id="${CSS.escape(id)}"]`);
         if (fold) {
-            fold.open = true;
+            fold.open = open;
         }
     }
     for (const id of state.open_steps) {

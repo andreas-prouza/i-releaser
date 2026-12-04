@@ -100,7 +100,7 @@ Without the permission `run` for that stage the buttons are disabled, with the r
 * One row per step: status icon, sequence, name, type (`PASE`, `QSYS`, `SCRIPT`), local or remote, the command in one line, the time of the last run, buttons `Log` and `Errors` (only if there is output).
   * Opened: the full command (one part per line, with a copy button), the switch `check error` (only with the permission `change check error`, disabled in finished and canceled deployments), earlier runs.
   * A failed step is open.
-* Sub-steps are rows below their step, indented, collapsed if there are more than 10 and none failed.
+* Sub-steps are rows below their step, indented, collapsed; only the sub-steps where the stage is now (running or stopped) are open ([details](web-ui-collapse-sub-steps.md)).
 * Parallel steps (`parallel`, `parallel_group`, see [workflow](../workflow.md#parallel-steps)): the steps of a group are shown together, with a bar on the left and a line `Group {name}: {n} steps run at the same time, the next step waits for all of them`. Several steps of a group can be running at once, each with its own status, time and log. The same for parallel sub-steps of a script.
 * Empty values are left out or shown as `–`.
 
@@ -162,7 +162,7 @@ The requirements of [objects table](../bugfixes/deployment-objects-table.md), an
 * Script: `pages/deployment.js` and `pages/deployment-objects.js`. The page is in no `LEGACY_TEMPLATES` any more.
 * The flow is a CSS grid with the sizes of `stage_flow.py`; the stages are buttons (`data-stage-id`), the connections one SVG. The last piece into a stage is one path for all connections into it.
 * Selected without `#stage=`: the failed, the running, the waiting (queue), the first ready stage, else the last finished stage which has steps (not `END`).
-* The steps panel: the head with `Run stage` and `Reset` stays visible, the steps open by themselves only for a problem (`data-problem`), scrolled to the latest failed step (`data-latest-error`). A refresh by the auto refresh keeps open steps, folded rows, filter and scroll position.
+* The steps panel: the head with `Run stage` and `Reset` stays visible, the steps open by themselves only for a problem (`data-problem`), scrolled to the latest failed step (`data-latest-error`). A refresh by the auto refresh keeps open steps, the folded rows and sub-steps the user opened or closed (`data-fold-id`, `data-default-open`), filter and scroll position.
 * Running stage: `Stage {name} is running: step {n} of {m}.` uses the status `in process` of a step, stored since the [running step](../bugfixes/running-step-status-not-stored.md) fix. Between two steps (no step `in process`) the bar says `{n} of {m} steps finished`.
 * The step number is its position in the stage (`sequence` of a step counts within its processing step); sub-steps `{n}.{i}`.
 * Logs: a Bootstrap modal with the tabs `Output` and `Errors`, `Wrap lines`, `Copy` (without the clipboard of the browser on http: the text is selected) and `Download`.

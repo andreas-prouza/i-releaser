@@ -21,6 +21,7 @@ def load_web_module(name: str):
 
 stage_flow = load_web_module('stage_flow')
 status_view = load_web_module('status_view')
+sub_steps = load_web_module('sub_steps')
 template_filters = load_web_module('template_filters')
 
 
@@ -189,8 +190,63 @@ def jinja():
 def step_data(sequence: int, name: str, status: str, **kw) -> dict:
     return {'kind': 'step', 'top': True, 'id': sequence, 'sequence': str(sequence), 'name': name, 'environment': 'PASE', 'remote': False,
             'cmd': f"echo {name}", 'cmd_parts': [f"echo {name}"], 'status': status, 'view': status_view.get_status_view(status), 'check_error': True,
-            'can_change_check': {'allowed': True, 'reason': None}, 'runs': [], 'open': status == 'failed', 'sub_steps': [], 'sub_collapsed': False,
+            'can_change_check': {'allowed': True, 'reason': None}, 'runs': [], 'open': status == 'failed',
+            'sub_steps': kw.get('subs', []), 'sub_count': len(kw.get('subs', [])), 'sub_open': False,
             'parallel': kw.get('parallel', False), 'parallel_group': kw.get('group'), 'search': name}
+
+
+
+#-----------------------------------------------------------------------------------------------
+# Open sub-steps (docs/features/web-ui-collapse-sub-steps.md)
+#-----------------------------------------------------------------------------------------------
+
+def with_subs(sequence: int, status: str, *statuses, subs: list|None=None) -> dict:
+    """A step with sub-steps of these statuses (or `subs`)"""
+    subs = subs if subs is not None else [step_data(sequence * 100 + i, f"sub{i}", s) for i, s in enumerate(statuses, 1)]
+    return step_data(sequence, f"step{sequence}", status, subs=subs)
+
+
+def open_ids(items: list[dict]) -> list[int]:
+    sub_steps.open_current_sub_steps(items)
+    steps = sub_steps.steps_of(items)
+    return [s['id'] for s in steps + [sub for s in steps for sub in sub_steps.all_sub_steps(s)] if s['sub_open']]
+
+
+@pytest.mark.parametrize('items, expected', [
+    # Not started: all collapsed
+    ([with_subs(1, 'new', 'new', 'new'), with_subs(2, 'new', 'new')], []),
+    # All finished: all collapsed
+    ([with_subs(1, 'finished', 'finished', 'finished'), with_subs(2, 'finished', 'finished')], []),
+    # Running: the running one, not the finished one before it
+    ([with_subs(1, 'finished', 'finished', 'finished'), with_subs(2, 'in process', 'finished', 'in process', 'new'), with_subs(3, 'new', 'new')], [2]),
+    # The step runs, between two sub-steps
+    ([with_subs(1, 'in process', 'finished', 'finished')], [1]),
+    # The script started, no sub-step yet
+    ([with_subs(1, 'finished', 'finished'), with_subs(2, 'in process', 'new')], [2]),
+    # Failed: the last one which started
+    ([with_subs(1, 'finished', 'finished', 'failed'), with_subs(2, 'new', 'new')], [1]),
+    # Earlier failed (check_error off), the last one finished: nothing open
+    ([with_subs(1, 'finished', 'failed', 'finished'), with_subs(2, 'finished', 'finished')], []),
+    # Stopped: a sub-step not run yet
+    ([with_subs(1, 'failed', 'finished', 'new')], [1]),
+    # Nested: the steps around it are open, a finished inner block before it isn't
+    ([with_subs(1, 'in process', subs=[with_subs(11, 'finished', 'finished'), with_subs(12, 'in process', 'finished', 'in process')])], [1, 12]),
+    # Nested: the inner block finished, the outer one goes on
+    ([with_subs(1, 'in process', subs=[with_subs(11, 'finished', 'finished'), step_data(12, 'x', 'in process')])], [1]),
+    # Steps without sub-steps don't count
+    ([with_subs(1, 'in process', 'in process'), step_data(2, 'plain', 'finished')], [1]),
+])
+def test_open_sub_steps(items, expected):
+    assert open_ids(items) == expected
+
+
+
+def test_open_sub_steps_in_groups_and_folds():
+
+    running = with_subs(3, 'in process', 'in process')
+    items = [{'kind': 'fold', 'items': [with_subs(1, 'finished', 'finished')]},
+             {'kind': 'group', 'name': 'g', 'items': [with_subs(2, 'finished', 'finished'), running]}]
+    assert open_ids(items) == [3]
 
 
 
@@ -235,6 +291,14 @@ def make_subs(meta_file, stage_obj, action):
         sub = action.sub_actions.add_action(da.Deploy_Action(cmd=f"echo sub {i}", environment=da.Command_Type.PASE,
                                                              processing_step=action.processing_step, stage=stage_obj.name, check_error=True))
         cmd.execute_action(stage=stage_obj, action=sub)
+
+
+def make_failing_subs(meta_file, stage_obj, action):
+    cmd = ibm_i_commands.IBM_i_commands(meta_file)
+    for i, line in enumerate(['echo one', 'ls /does/not/exist', 'echo three']):
+        sub = action.sub_actions.add_action(da.Deploy_Action(cmd=line, environment=da.Command_Type.PASE,
+                                                             processing_step=action.processing_step, stage=stage_obj.name, check_error=True))
+        cmd.execute_action(stage=stage_obj, action=sub)
 '''
 
 PAGE_WORKFLOWS = {
@@ -253,6 +317,15 @@ PAGE_WORKFLOWS = {
         'step_action': [{'processing_step': 'subs', 'environment': 'SCRIPT', 'execute': 'page_subs.make_subs', 'check_error': True}],
         'stages': [
             {'name': 'START', 'next_stages': ['END'], 'host': 'localhost', 'processing_steps': ['subs']},
+            {'name': 'END'},
+        ],
+    },
+    'subfail_wf': {
+        'name': 'subfail_wf', 'default_project': 'subfail',
+        'step_action': [{'processing_step': 'subs', 'environment': 'SCRIPT', 'execute': 'page_subs.make_subs', 'check_error': True},
+                        {'processing_step': 'failing', 'environment': 'SCRIPT', 'execute': 'page_subs.make_failing_subs', 'check_error': True}],
+        'stages': [
+            {'name': 'START', 'next_stages': ['END'], 'host': 'localhost', 'processing_steps': ['subs', 'failing']},
             {'name': 'END'},
         ],
     },
@@ -479,10 +552,27 @@ def test_steps_with_sub_steps(boss):
         status, _, part = boss.get(f"/show_details/{deployment}/stage/{stage_id}", headers=HTML)
 
         assert status == 200
-        # 12 sub-steps, collapsed (more than 10, none failed)
-        assert '<summary>12 sub-steps</summary>' in part
+        # 12 sub-steps, collapsed: all finished (docs/features/web-ui-collapse-sub-steps.md)
+        assert re.search(r'<details class="ir-step-fold" data-fold-id="sub-\d+" data-default-open="false">\s*<summary>12 sub-steps</summary>', part)
         assert len(re.findall(r'<span class="ir-step-seq">1\.\d+</span>', part)) == 12
         assert '<span class="ir-step-seq">1.12</span>' in part
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
+def test_failed_sub_steps_open(boss):
+    """Only the sub-steps where the stage stopped are open (docs/features/web-ui-collapse-sub-steps.md)"""
+
+    deployment = fresh(boss, 'subfail_wf')
+    try:
+        assert run(boss, deployment, 'START')['status'] == 'failed'
+        stage_id = boss.get_stages(deployment)['START']['id']
+        part = boss.get(f"/show_details/{deployment}/stage/{stage_id}", headers=HTML)[2]
+
+        folds = re.findall(r'<details class="ir-step-fold" data-fold-id="sub-\d+" data-default-open="(\w+)"( open)?>\s*<summary>(.*?)</summary>', part)
+        assert folds == [('false', '', '12 sub-steps'), ('true', ' open', '2 sub-steps')]
+        assert '<span class="ir-step-seq">2.2</span>' in part
     finally:
         boss.post(f"/api/cancel_deployment/{deployment}")
 

@@ -13,7 +13,7 @@ from modules.db import processing_job_data, processing_user_data
 from modules.job_status import Status as Job_Status
 from modules.meta_file_status import Meta_file_status
 
-from web_modules import stage_flow
+from web_modules import stage_flow, sub_steps
 from web_modules.status_view import get_status_view
 
 
@@ -24,8 +24,6 @@ RESET_DEPLOYMENT_WAIT_SECONDS = 60
 
 # Runs of more finished steps in a row than this are folded into one row
 FOLD_FINISHED_STEPS = 10
-# A step with more sub-steps than this shows them collapsed, unless one failed
-COLLAPSE_SUB_STEPS = 10
 
 
 
@@ -268,7 +266,6 @@ def get_step(stage, action_dict: dict, sequence: str, check_error: dict, deploym
 
     sub_actions = action_dict.get('sub_actions') or []
     sub_steps = group_steps([get_step(stage, sub, f"{sequence}.{i}", check_error, deployment_closed, top=False) for i, sub in enumerate(sub_actions, 1)], fold=False)
-    sub_failed = any(s['status'] == 'failed' for s in flatten_steps(sub_steps))
 
     return {
         'kind': 'step',
@@ -288,7 +285,9 @@ def get_step(stage, action_dict: dict, sequence: str, check_error: dict, deploym
                   'has_output': bool(run.get('stdout')), 'has_errors': bool(run.get('stderr'))} for run in runs],
         'open': status == 'failed',
         'sub_steps': sub_steps,
-        'sub_collapsed': len(sub_actions) > COLLAPSE_SUB_STEPS and not sub_failed,
+        'sub_count': len(sub_actions),
+        # Collapsed, only the current sub-steps are open (open_current_sub_steps)
+        'sub_open': False,
         'parallel': bool(action_dict.get('parallel')),
         'parallel_group': action_dict.get('parallel_group'),
         'settings': get_step_settings(action_dict),
@@ -368,7 +367,8 @@ def group_steps(steps: list[dict], fold: bool) -> list[dict]:
 
     def end_run():
         if len(run) > FOLD_FINISHED_STEPS:
-            folded.append({'kind': 'fold', 'items': list(run), 'count': len(flatten_steps(run))})
+            steps = flatten_steps(run)
+            folded.append({'kind': 'fold', 'id': steps[0]['id'], 'items': list(run), 'count': len(steps)})
         else:
             folded.extend(run)
         run.clear()
@@ -397,6 +397,7 @@ def get_steps_view(mf: meta_file.Meta_File, stage) -> dict:
     # The position: `sequence` of a step counts within its processing step
     steps = [get_step(stage, a, str(i), check_error, closed) for i, a in enumerate(actions, 1)]
     items = group_steps(steps, fold=True)
+    sub_steps.open_current_sub_steps(items)
 
     all_steps = flatten_steps(items)
     failed = [s for s in all_steps if s['status'] == 'failed']
