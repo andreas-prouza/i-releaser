@@ -9,7 +9,7 @@ The DB deployment builds the new table in a shadow library and fills it while th
 The changes they make meanwhile are taken from the journal and applied to the new table.
 In the maintenance window only the last changes are applied, then the new table replaces the old one.
 
-The idea comes from [Rapid Fire](https://rdi-open-source.github.io/), but it's implemented in Python and SQL: no RPG programs are generated.
+It's implemented in Python and SQL: no RPG programs are generated.
 
 
 ## How it works
