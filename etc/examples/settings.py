@@ -27,6 +27,9 @@
 # Recommended: 'admins'. Each admin then sets it up at the next login: keep the recovery codes.
 #C_2FA_POLICY = 'admins'
 
+# MCP server for AI agents (Claude Code, VS Code) at /mcp: they read deployments with an API token (docs/mcp.md)
+#C_MCP_ENABLED = True
+
 # Failed logins: a user is blocked after this many wrong passwords in a row, until an admin unblocks it.
 # Keep it below the system value QMAXSIGN of the IBM i (IBM default 3).
 #C_LOGIN_MAX_FAILURES = 2

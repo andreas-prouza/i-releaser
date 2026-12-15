@@ -168,6 +168,25 @@ The middleware decides on `request.scope['path']` (`get_path`), the path the rou
 So `fastapi` stays at 0.125.0, the newest version with `pydantic` 1, and with it `starlette` at 0.50.0.
 If this line gets new advisories, the way out is plain Starlette 1.x without FastAPI (the app uses no `pydantic` models or `Depends`).
 
+### MCP server
+
+The [MCP server](mcp.md) (`webapp/routes/mcp.py`, tools in `webapp/web_modules/mcp_tools.py`) is written by hand, without a package:
+the official SDK (`mcp`) needs `pydantic` 2, see [FastAPI and pydantic](#fastapi-and-pydantic). The local clients (Claude Code, VS Code) only need
+`initialize`, `ping`, `tools/list` and `tools/call` over one `POST` with a JSON answer (stateless, no SSE). A new version of the MCP
+specification is added to `PROTOCOL_VERSIONS` after checking what it changes ([feature](features/mcp-server.md#decisions)).
+
+* The arguments of a tool are pydantic 1 models (`extra = 'forbid'`): they are checked before the tool runs and give its `inputSchema`.
+* Each tool declares `kind` `read` or `write`; the default is `write`. A token with the scope `read` only gets the tools of the kind `read`.
+  The scope is not decided by the HTTP method: every call is a `POST /mcp` ([token scope by HTTP method](bugfixes/token-scope-by-http-method.md)).
+* The result of a tool is JSON as text (`content`), written like the Web API (`DateEncoder`), without `structuredContent`: the clients would show the data twice.
+
+### Search of deployments
+
+The custom data is stored compressed (`meta_files.custom_data`). So its values are also in `meta_files.search_text`, as text in lower case, one value
+per line, at most 4 KB (`modules/db/search_text.py`). It is written with the custom data: when a deployment is created, saved, or its custom data changes
+(`meta_file_data._get_values`, `add_meta_file`, `change_custom_data`). The database update 9 fills it for existing deployments.
+The search (`deployment_list_data.get_page`) needs each word in project, version, workflow, commit or search text, with `LIKE` (no index: a few thousand deployments).
+
 ### Known vulnerabilities
 
 `pip-audit` reports these advisories of `starlette` 0.50.0. The CI ignores them (`.github/workflows/tests.yml`):

@@ -26,7 +26,7 @@ from fastapi.routing import APIRoute
 logging.debug(f"{sys.path=}")
 
 # Custom modules
-from routes import api_v2, routes, initial
+from routes import api_v2, mcp, routes, initial
 from web_modules import admin_view
 from modules import settings_check
 from modules.db import audit_data, notification_data
@@ -261,6 +261,10 @@ app.add_api_route('/api/permissions', routes.get_permissions, methods=['GET'])
 ########### Web API v2 (docs/features/api-v2.md)
 
 app.include_router(api_v2.router)
+
+########### MCP server for AI agents (docs/features/mcp-server.md)
+
+app.add_api_route(mcp.MCP_PATH, mcp.handle, methods=['POST'], include_in_schema=False)
 
 
 

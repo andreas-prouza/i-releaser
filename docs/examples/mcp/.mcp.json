@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "i-releaser": {
+      "type": "http",
+      "url": "${IRELEASER_URL:-https://ireleaser.example.com}/mcp",
+      "headers": {
+        "Authorization": "Bearer ${IRELEASER_TOKEN}"
+      }
+    }
+  }
+}

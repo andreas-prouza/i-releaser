@@ -407,6 +407,8 @@ def is_key_valid(request: Request, auth_token: str):
     session.transient = True
     session['current_user'] = user
     request.state.token_scope = token['scope']
+    # For the log of the MCP server (docs/features/mcp-server.md, requirement 9)
+    request.state.token_name = token['name']
 
     last_used = datetime.datetime.fromisoformat(token['last_used_at']) if token['last_used_at'] else None
     if last_used is None or (now - last_used).total_seconds() > KEY_LAST_USED_INTERVAL_SECONDS:

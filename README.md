@@ -34,6 +34,7 @@ i-Releaser runs them from a web app or the Web API, shows the progress, and keep
 
 **Integration and extension**
 
+* [MCP server](docs/mcp.md): AI agents (Claude Code, VS Code) read deployments, logs and sources, and find a deployment by its ticket
 * [Web API](docs/webapi.md) for all actions, with a personal API token per user  
   ![token](docs/img/http-token.png)
 * Custom data per deployment (e.g. a Jira ticket), with fields users can edit  
@@ -95,6 +96,7 @@ The details (requirements, all configuration files, reverse proxy, backup) are i
 | [Scripts and extensions](docs/scripts.md) | Your own Python steps, the example scripts, custom routes and HTML |
 | [Permissions](docs/permissions.md) | Users, roles and what each permission allows |
 | [Web API](docs/webapi.md) | All endpoints, authentication with API tokens |
+| [MCP server](docs/mcp.md) | Connect AI agents (Claude Code, VS Code): setup, tools, security |
 | [Technical notes](docs/technik.md) | Tests, database updates, package review, decisions |
 | [Glossary](docs/glossar.md) | Abbreviations and technical terms |
 | [Processing service](docs/processing-service.md) | Run stages independent of the web server |

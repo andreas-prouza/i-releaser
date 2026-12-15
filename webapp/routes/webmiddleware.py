@@ -16,6 +16,7 @@ from web_modules import app_login
 from web_modules import server_sessions
 from web_modules import two_factor
 import routes.routes as routes
+from routes import mcp
 
 
 # With a session these actions have to be sent as POST: a link (GET) must not be able to trigger them.
@@ -179,7 +180,7 @@ class WebMiddleware(BaseHTTPMiddleware):
 
     def wants_html(self, request: Request) -> bool:
 
-        if get_path(request).startswith('/api/'):
+        if get_path(request).startswith('/api/') or get_path(request) == mcp.MCP_PATH:
             return False
 
         # Scripts of the pages (static/assets/js/app/api.js), also when they load a part of a page: errors and 401 as JSON
@@ -288,6 +289,12 @@ class WebMiddleware(BaseHTTPMiddleware):
         if auth_token is not None:
             if await run_in_threadpool(app_login.is_key_valid, request, auth_token):
                 current_user.set_user(request.state.session.get('current_user', None))
+                if path == mcp.MCP_PATH:
+                    # The MCP server checks the scope per tool (docs/features/mcp-server.md, requirement 8). A browser sends the
+                    # `Origin` of its page: only the own one (DNS rebinding, requirement 7)
+                    if request.headers.get('origin') and not self.is_same_origin(request):
+                        return http_functions.get_json_response_error("Request from another origin is not allowed", status=403)
+                    return
                 # A token with the scope `read` only reads (docs/features/api-v2.md#tokens)
                 if getattr(request.state, 'token_scope', None) == 'read' and request.method not in SAFE_METHODS \
                         and not (request.method == 'POST' and V1_READ_POSTS.match(path)):

@@ -36,6 +36,7 @@ Priorities: **P0** fix first (exploitable or data loss) · **P1** high · **P2**
 | P1 | [Local debugging mode turns off the password check without notice](local-debugging-mode-without-password.md) | security | code review | finished |
 | P1 | [Host header skips the login check](host-header-skips-login-check.md) | security | reproduced | finished |
 | P1 | [Known vulnerabilities in dependencies](dependency-vulnerabilities.md) | security | `pip-audit` | ready |
+| P1 | [Read or write is decided by the HTTP method (token scope, CSRF)](token-scope-by-http-method.md) | security | code review | draft |
 | P2 | [`/api/list_deployments` fails if a deployment has custom data](list-deployments-fails-with-custom-data.md) | bug | reproduced | finished |
 | P2 | [Object commands are never run](object-commands-never-run.md) | bug | reproduced | finished |
 | P2 | [Command line `deployment.py` doesn't work](cli-deployment-py-broken.md) | bug | reproduced | finished |

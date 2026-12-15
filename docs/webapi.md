@@ -13,6 +13,7 @@
 * [Appendix: Web API v1 (deprecated)](#appendix-web-api-v1-deprecated)
 
 All actions of the web app are available as HTTP endpoints. They use the same [permissions](permissions.md) as the web app.
+AI agents (Claude Code, VS Code) read i-Releaser with the [MCP server](mcp.md) (`/mcp`), with the same API tokens.
 The **Web API v2** (`/api/v2/...`) is the API for other applications ([feature](features/api-v2.md)). `/docs` shows its OpenAPI description (`/openapi.json`); try it there after the login.
 The **Web API v1** (`/api/run_stage/...`, ...) still works the same, but its answers have the header `Deprecation: true`: it's removed in the next major version. See the [appendix](#appendix-web-api-v1-deprecated) for the old paths and the new ones.
 
@@ -113,7 +114,7 @@ Lists only contain what the user may read.
 |---|---|---|---|
 | `GET` | `/api/v2/projects` | `read` | Projects with the number of their deployments per status: `{"items": [{"name": "erp", "deployments": {"finished": 40, "ready": 1}}]}` |
 | `GET` | `/api/v2/workflows` | `read` | Workflow definitions |
-| `GET` | `/api/v2/deployments?project=&status=&limit=&cursor=` | `read` | Deployments, newest first, page by page: `id`, `project`, `version`, `workflow`, `status`, `commit`, `create_time`, `update_time` |
+| `GET` | `/api/v2/deployments?project=&status=&search=&limit=&cursor=` | `read` | Deployments, newest first, page by page: `id`, `project`, `version`, `workflow`, `status`, `commit`, `create_time`, `update_time`. `search`: all words (any case, also parts of words) in project, version, workflow, commit or a value of the custom data, e.g. a ticket or a build package ([details](mcp.md#find-a-deployment-by-ticket)); at most 200 characters and 10 words |
 | `POST` | `/api/v2/deployments` | `start workflow` | Create a deployment. [Details](#create-a-deployment) |
 | `GET` | `/api/v2/deployments/{id}` | `read` | The complete deployment: general data, stages with their steps, objects, history, custom data |
 | `POST` | `/api/v2/deployments/{id}/cancel` | `cancel workflow` | Set the deployment to `canceled` and remove its stages from the queue of the processing service. A finished deployment: `409`. Answer: the deployment |

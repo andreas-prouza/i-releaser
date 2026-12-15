@@ -7,7 +7,7 @@ import db_tools
 # Before meta_file (circular import)
 from modules import errors, files, version
 from modules.db import app_sqlite, compression
-from modules.db.updates import v_2_0_1, v_2_0_2, v_3_1_0
+from modules.db.updates import v_2_0_1, v_2_0_2, v_3_1_0, v_4_2_0
 from modules.deploy_version import Deploy_Version
 from modules.meta_file_status import Meta_file_status
 
@@ -273,6 +273,27 @@ class TestUpdateSteps(Database_Test):
         self.assertEqual(json.loads(compression.decompress_field(rows[0])), {'a': '1'})
         self.assertIsNone(rows[1])
         self.assertEqual(json.loads(compression.decompress_field(rows[2])), {'a': '2'})
+
+
+    def test_search_text_is_added_to_an_old_database(self):
+        """docs/features/mcp-server.md#search-of-deployments, S2"""
+
+        with app_sqlite.get_db_connection() as conn:
+            conn.execute("ALTER TABLE meta_files DROP COLUMN search_text")
+            conn.execute("INSERT INTO meta_files (custom_data) VALUES (?)",
+                         (compression.compress_field(json.dumps({'jira': {'ticket-id': 'ABC-12'}, 'count': 3, 'ok': True, 'none': None})),))
+            conn.execute("INSERT INTO meta_files (custom_data) VALUES (NULL)")
+            conn.execute("INSERT INTO meta_files (custom_data) VALUES (?)", (compression.compress_field('no json'),))
+
+        v_4_2_0.add_search_text()
+        # Can be repeated
+        v_4_2_0.add_search_text()
+
+        with app_sqlite.get_db_connection() as conn:
+            rows = [row[0] for row in conn.execute("SELECT search_text FROM meta_files ORDER BY id")]
+
+        # Values in lower case, not the names of the fields, not true/false/null
+        self.assertEqual(rows, ['abc-12\n3', None, None])
 
 
     def test_action_options_are_added_to_an_old_database(self):

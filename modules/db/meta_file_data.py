@@ -6,7 +6,7 @@ from io import StringIO
 import sqlite3
 import json
 import logging
-from modules.db import  app_sqlite, compression
+from modules.db import  app_sqlite, compression, search_text
 from modules import meta_file as mf
 from modules import stages as s
 from modules import workflow as wf
@@ -237,6 +237,8 @@ def _get_values(meta_file: mf.Meta_File) -> dict:
         'remote_lib': meta_file.remote_deploy_lib,
         'backup_lib': meta_file.backup_deploy_lib,
         'custom_data': compression.compress_field(json.dumps(meta_file.custom_data)) if meta_file.custom_data else None,
+        # Changes with the custom data (docs/features/mcp-server.md#search-of-deployments)
+        'search_text': search_text.get_search_text(meta_file.custom_data),
     }
 
 
@@ -329,8 +331,8 @@ def change_custom_data(meta_file_id: int, change) -> dict:
         row = c.execute("SELECT custom_data FROM meta_files WHERE id = ?", (meta_file_id,)).fetchone()
         custom_data = change(json.loads(compression.decompress_field(row['custom_data'])) if row['custom_data'] else {})
 
-        c.execute("UPDATE meta_files SET custom_data = ? WHERE id = ?",
-                  (compression.compress_field(json.dumps(custom_data)) if custom_data else None, meta_file_id))
+        c.execute("UPDATE meta_files SET custom_data = ?, search_text = ? WHERE id = ?",
+                  (compression.compress_field(json.dumps(custom_data)) if custom_data else None, search_text.get_search_text(custom_data), meta_file_id))
         conn.commit()
 
     return custom_data
@@ -533,12 +535,13 @@ def add_meta_file(meta_file: mf.Meta_File):
         c.execute('''
             INSERT INTO meta_files (project, deploy_version_id, commit_hash, release_branch, create_time, 
                                     meta_dir,
-                                    update_time, status, object_list, custom_data, parallel_deployment_execution_allowed)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                    update_time, status, object_list, custom_data, search_text, parallel_deployment_execution_allowed)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (
             meta_file.project, meta_file.deploy_version_id, meta_file.commit, meta_file.release_branch,
             meta_file.create_time, meta_file.meta_dir, meta_file.update_time, meta_file.status.value,
-            meta_file.object_list, compression.compress_field(json.dumps(meta_file.custom_data)) if meta_file.custom_data else None, meta_file.parallel_deployment_execution_allowed
+            meta_file.object_list, compression.compress_field(json.dumps(meta_file.custom_data)) if meta_file.custom_data else None,
+            search_text.get_search_text(meta_file.custom_data), meta_file.parallel_deployment_execution_allowed
         ))
         meta_file.id = c.lastrowid
         meta_file.set_libs()

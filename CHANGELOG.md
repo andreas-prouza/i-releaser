@@ -1,5 +1,7 @@
 # 4.2.0
 
+* [MCP server](docs/mcp.md) for AI agents (Claude Code, VS Code) at `/mcp`: they read projects, deployments, logs of steps, objects and sources with an API token, and find a deployment by its ticket. Only reading tools. Off by default: `C_MCP_ENABLED = True` in `etc/settings.py` ([feature](docs/features/mcp-server.md))
+* Web API v2: `GET /api/v2/deployments?search=` finds deployments by any value of their custom data (ticket, build package, branch), the commit, the project or the workflow ([details](docs/mcp.md#find-a-deployment-by-ticket)). The database update fills the search text of existing deployments
 * Deployment page: objects which a deployment gets while its page is open (e.g. by a `SCRIPT` step) are shown with the live updates, not only after loading the page again ([details](docs/bugfixes/objects-added-later-not-shown.md))
 * [Properties of objects](docs/features/object-properties-in-web-app.md) on the deployment page: the new column `Properties` shows them in a dialog. With the new permission `edit-current-workflow` (and a code of the two-factor authentication) they can be edited; `db_deployment` stays as the DB deployment has set it. A change makes an approval of the four-eyes check invalid
 * The column `Target library` of the objects is now `Source library`: it's the library the object comes from

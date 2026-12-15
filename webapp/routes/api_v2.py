@@ -147,10 +147,12 @@ def get_workflows(request: Request):
 
 @router.get('/deployments', tags=[DEPLOYMENTS], response_model=Deployment_Page, summary="Deployments, newest first")
 def list_deployments(request: Request, project: str|None=None, status: str|None=None,
+                     search: str|None=Query(None, description="All words (any case, also parts of words) in project, version, workflow, commit "
+                                                               "or a value of the custom data, e.g. a ticket or the name of a build package"),
                      limit: int=Query(deployments.DEFAULT_LIMIT, description=f"1 to {deployments.MAX_LIMIT}"),
                      cursor: str|None=Query(None, description="`next_cursor` of the page before")):
 
-    items, next_cursor = deployments.list_deployments(project=project, status=status, limit=limit, cursor=cursor)
+    items, next_cursor = deployments.list_deployments(project=project, status=status, limit=limit, cursor=cursor, search=search)
     return page(items, next_cursor)
 
 

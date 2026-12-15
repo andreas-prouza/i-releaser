@@ -32,6 +32,10 @@ RESET_KINDS = ('hanging', 'last-finished')
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
 
+# Search of deployments (docs/features/mcp-server.md#search-of-deployments)
+MAX_SEARCH_LENGTH = 200
+MAX_SEARCH_WORDS = 10
+
 
 
 #---------------------------------------------------------
@@ -117,9 +121,33 @@ def check_limit(limit: int) -> int:
 
 
 
-def list_deployments(project: str|None=None, status: str|None=None, limit: int=DEFAULT_LIMIT, cursor: str|None=None) -> tuple[list[dict], str|None]:
+def get_search_words(search: str|None) -> list[str]:
+    """The words of a search, in lower case (the search text is in lower case: modules/db/search_text.py)"""
+
+    if search is None:
+        return []
+
+    if len(search) > MAX_SEARCH_LENGTH:
+        raise errors.Invalid_Input_Error(f"'search' has at most {MAX_SEARCH_LENGTH} characters")
+
+    words = search.lower().split()
+
+    if len(words) > MAX_SEARCH_WORDS:
+        raise errors.Invalid_Input_Error(f"'search' has at most {MAX_SEARCH_WORDS} words")
+
+    return words
+
+
+
+def list_deployments(project: str|None=None, status: str|None=None, limit: int=DEFAULT_LIMIT, cursor: str|None=None,
+                     search: str|None=None, with_custom_data: bool=False) -> tuple[list[dict], str|None]:
     """
     The deployments the current user may read, newest first.
+
+    Args:
+        search: Only deployments with all its words (any case, also parts of words) in project, version, workflow, commit
+                or a value of the custom data (docs/features/mcp-server.md#search-of-deployments)
+        with_custom_data: Each item also has `custom_data`
 
     Returns:
         tuple: items, cursor of the next page (None if it's the last one)
@@ -129,9 +157,11 @@ def list_deployments(project: str|None=None, status: str|None=None, limit: int=D
         raise errors.Invalid_Input_Error(f"Status '{status}' is invalid. Valid: {', '.join(s.value for s in Meta_file_status)}")
 
     limit = check_limit(limit)
+    words = get_search_words(search)
     readable = permission_config.get_readable_workflows(meta_file_data.get_workflow_names())
 
-    rows = deployment_list_data.get_page(workflows=readable, project=project, status=status, before_id=decode_cursor(cursor), limit=limit + 1)
+    rows = deployment_list_data.get_page(workflows=readable, project=project, status=status, before_id=decode_cursor(cursor), limit=limit + 1,
+                                         words=words, with_custom_data=with_custom_data)
     more = len(rows) > limit
     rows = rows[:limit]
 

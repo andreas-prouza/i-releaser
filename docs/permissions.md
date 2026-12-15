@@ -159,5 +159,7 @@ A request with a token acts with the permissions of that user. See [Web API](web
 * A token is shown only once, with a button to copy it. i-Releaser only stores its hash (table `api_tokens` of `var/app.sqlite`). New tokens start with `irt_`, so you recognize them in logs and secret scanners.
 * The user page shows when each token was created, used last and when it expires. Tokens of older versions expire `C_TOKEN_MAX_DAYS` after their first use with this version; tokens of the format before 2026-10 show a warning and won't be accepted by the next major version.
 * Delete a token on the user page when it's not needed anymore. Admins can revoke the tokens of any user (`Administration` → `Security` → `API tokens`).
+* AI agents use a token for the [MCP server](mcp.md) (`/mcp`, with `C_MCP_ENABLED = True`). Give each agent its own token with the scope `read`: the MCP server only reads,
+  and the token can't change anything with the Web API either. The MCP server decides per tool what a scope allows, not by the HTTP method; with a session of the web app it isn't available.
 * Removing a user deletes the tokens and the two-factor authentication of the user.
 * Tokens of versions before 2026-11 (`webapp/etc/keys.json`, one per user) are taken over into the database at the start of the web app, with the name `API token` and the scope `write`; the file is renamed to `keys.json.migrated`.
