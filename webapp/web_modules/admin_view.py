@@ -8,7 +8,7 @@ from etc import constants
 from modules import permission_config, permissions, processing_job, processing_service, processing_settings, version, web_settings, workflow
 from modules.db import app_info_data, app_sqlite, audit_data, login_failure_data, processing_job_data, processing_user_data, user_mfa_data
 
-from web_modules import stage_flow, two_factor
+from web_modules import route_kind, stage_flow, two_factor
 from web_modules.status_view import get_status_view
 from web_modules.template_filters import format_datetime, format_duration, format_utc
 
@@ -56,6 +56,8 @@ def get_general(default_project: str) -> dict:
             ('Deployments', constants.C_META_DIR.split('{')[0]),
         ],
         'custom_route_errors': sorted(CUSTOM_ROUTE_ERRORS.items()),
+        # docs/bugfixes/token-scope-by-http-method.md: their HTTP method decides whether they read or write
+        'custom_routes_undeclared': route_kind.get_undeclared_custom_routes(),
         'retention': get_retention(),
     }
 

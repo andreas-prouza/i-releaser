@@ -19,6 +19,7 @@ Priorities: **P0** fix first (exploitable or data loss) · **P1** high · **P2**
 | P0 | [API token is stored in the custom data and logged](api-token-stored-in-custom-data.md) | security | reproduced | finished |
 | P0 | [Parallel stages overwrite each other's progress](parallel-stages-lost-update.md) | bug | reproduced | finished |
 | P0 | [Example deployment restores DB deployment tables over the new table](db-deployment-table-restored-over-new-table.md) | bug (data loss) | code review | ready |
+| P0 | [Read or write is decided by the HTTP method (token scope, CSRF)](token-scope-by-http-method.md) | security | reproduced | finished |
 | P1 | [Running a finished stage again blocks the deployment and the project](rerun-finished-stage-blocks-project.md) | bug | reproduced | finished |
 | P1 | [Database updates depend on a config value and can make the start fail](db-migrations-rerun-on-every-start.md) | bug | reproduced | finished |
 | P1 | [CORS allows any origin with credentials](cors-allows-any-origin.md) | security | reproduced | finished |
@@ -36,7 +37,6 @@ Priorities: **P0** fix first (exploitable or data loss) · **P1** high · **P2**
 | P1 | [Local debugging mode turns off the password check without notice](local-debugging-mode-without-password.md) | security | code review | finished |
 | P1 | [Host header skips the login check](host-header-skips-login-check.md) | security | reproduced | finished |
 | P1 | [Known vulnerabilities in dependencies](dependency-vulnerabilities.md) | security | `pip-audit` | ready |
-| P1 | [Read or write is decided by the HTTP method (token scope, CSRF)](token-scope-by-http-method.md) | security | code review | draft |
 | P2 | [`/api/list_deployments` fails if a deployment has custom data](list-deployments-fails-with-custom-data.md) | bug | reproduced | finished |
 | P2 | [Object commands are never run](object-commands-never-run.md) | bug | reproduced | finished |
 | P2 | [Command line `deployment.py` doesn't work](cli-deployment-py-broken.md) | bug | reproduced | finished |

@@ -10,8 +10,11 @@
 * The deployment page shows the compile list (section `Compile list`, loaded when it's opened) and, in an opened step, its timeout, whether output on stderr fails it, new job and directory
 * `fail_on_stderr: false` works also for steps run by the processing service: it was lost when a step was loaded from the database ([details](docs/bugfixes/fail-on-stderr-lost-when-loaded.md))
 * Example scripts `save_objects.py` and `backup_old_objects.py`: SQL functions (`sqlfunc`) are saved as `*SRVPGM`. The objects of the DB deployment are left out again, and the backup selects only the objects of its library
+* Security: an API token with the scope `read` could run a stage, cancel or create a deployment with `GET` on the actions of the Web API v1. Each route now declares whether it reads or writes; the scope `read` and the check of the origin go by that, not by the HTTP method. A read token can read with `POST` too (e.g. `/show_details/...`). An action with `GET` and a session answers `403` instead of `405` ([details](docs/bugfixes/token-scope-by-http-method.md))
 
 ## Before you update
+
+* Custom routes (`webapp/custom/routes/`): declare whether each route reads or writes with `@route_kind.read` or `@route_kind.write` ([how](docs/scripts.md#read-or-write)). Without it the HTTP method decides for now, with a warning on the settings page; with the next major version such a route counts as `write`. A custom route which changes data with `GET` must be declared `@route_kind.write`: until then a read token can call it
 
 * Nobody has the new permission `edit-current-workflow`. Properties go into commands (e.g. `SET_LIBL`): give it only to people who may run commands as the user of the steps
 * Approvals of the four-eyes check for deployments whose objects have properties become invalid once and need to be given again

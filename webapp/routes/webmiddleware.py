@@ -14,16 +14,13 @@ from etc import constants
 from modules import current_user, errors, web_settings
 from web_modules import app_login
 from web_modules import server_sessions
+from web_modules import route_kind
 from web_modules import two_factor
 import routes.routes as routes
 from routes import mcp
 
 
-# With a session these actions have to be sent as POST: a link (GET) must not be able to trigger them.
-# With an API token GET is still possible, but deprecated.
-ACTIONS_WITHOUT_GET = re.compile(r'^/api/(run_stage|cancel_deployment|cancel_job|reset_stage_status|reset_last_finished_stage|reset_deployment_status|set_check_error|create_deployment|start_workflow)/')
-
-SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS']
+SAFE_METHODS = route_kind.SAFE_METHODS
 
 # The login form is read before the user is known. Starlette doesn't limit urlencoded forms (PYSEC-2026-249, fixed in starlette 1.3.1),
 # so the size is checked here. User and password are much smaller.
@@ -53,10 +50,6 @@ V1_DEPRECATED = re.compile(r'^/api/(get_projects|get_workflows|list_deployments|
                            r'|edit_custom_data|run_stage|reset_stage_status|reset_last_finished_stage|reset_deployment_status|set_check_error'
                            r'|set_source_ready_4_deployment|set_objects_ready|get_action_log|show_processing_history|cancel_job|approve_stage'
                            r'|generate_user_key|drop_key|revoke_token)(/|$)')
-
-# Reads of the Web API v1 which are sent with POST (the OBI extension reads a deployment with POST get_meta_file_json):
-# allowed for a token with the scope `read` (docs/features/api-v2.md#decisions-2026-11-24)
-V1_READ_POSTS = re.compile(r'^/api/(get_meta_file_json/\d+|list_deployments/[^/]+)$')
 
 SECURITY_HEADERS = {
     'X-Content-Type-Options': 'nosniff',
@@ -223,13 +216,27 @@ class WebMiddleware(BaseHTTPMiddleware):
 
 
 
+    def get_route_kind(self, request: Request) -> str|None:
+        """
+        Whether the route of the request reads or writes (docs/bugfixes/token-scope-by-http-method.md), not its HTTP method.
+
+        Returns:
+            str|None: `read` or `write`; None if no route has this path and method: the router answers 404 or 405, nothing runs
+        """
+
+        app = request.scope.get('app')
+        route = route_kind.find_route(app.router.routes, request.scope) if app is not None else None
+        return route_kind.get_kind(route, request.method) if route is not None else None
+
+
+
     def check_session_request(self, request: Request) -> JSONResponse | None:
-        """Requests with a session cookie can be triggered by other web sites (CSRF)"""
+        """
+        Requests with a session cookie can be triggered by other web sites (CSRF): a route which writes needs the own origin,
+        whatever the method (also a link, GET), and every request with another method than GET, HEAD, OPTIONS too
+        """
 
-        if request.method == 'GET' and ACTIONS_WITHOUT_GET.match(get_path(request)):
-            return http_functions.get_json_response_error(f"Use POST for {get_path(request)}", status=405)
-
-        if request.method not in SAFE_METHODS and not self.is_same_origin(request):
+        if (self.get_route_kind(request) == route_kind.WRITE or request.method not in SAFE_METHODS) and not self.is_same_origin(request):
             return http_functions.get_json_response_error("Request from another origin is not allowed", status=403)
 
         return None
@@ -289,15 +296,12 @@ class WebMiddleware(BaseHTTPMiddleware):
         if auth_token is not None:
             if await run_in_threadpool(app_login.is_key_valid, request, auth_token):
                 current_user.set_user(request.state.session.get('current_user', None))
-                if path == mcp.MCP_PATH:
-                    # The MCP server checks the scope per tool (docs/features/mcp-server.md, requirement 8). A browser sends the
-                    # `Origin` of its page: only the own one (DNS rebinding, requirement 7)
-                    if request.headers.get('origin') and not self.is_same_origin(request):
-                        return http_functions.get_json_response_error("Request from another origin is not allowed", status=403)
-                    return
-                # A token with the scope `read` only reads (docs/features/api-v2.md#tokens)
-                if getattr(request.state, 'token_scope', None) == 'read' and request.method not in SAFE_METHODS \
-                        and not (request.method == 'POST' and V1_READ_POSTS.match(path)):
+                # A browser sends the `Origin` of its page: at the MCP server only the own one (DNS rebinding, docs/features/mcp-server.md,
+                # requirement 7). The MCP server checks the scope per tool itself: its route counts as reading.
+                if path == mcp.MCP_PATH and request.headers.get('origin') and not self.is_same_origin(request):
+                    return http_functions.get_json_response_error("Request from another origin is not allowed", status=403)
+                # A token with the scope `read` only calls routes which read, whatever the method (docs/bugfixes/token-scope-by-http-method.md)
+                if getattr(request.state, 'token_scope', None) == 'read' and self.get_route_kind(request) == route_kind.WRITE:
                     return http_functions.get_json_response_error("This API token can only read (scope 'read')", status=403)
                 return
             request.state.session.transient = True

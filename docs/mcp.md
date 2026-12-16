@@ -28,7 +28,7 @@ In `etc/settings.py`:
 C_MCP_ENABLED = True
 ```
 
-Restart the web app. Without it, `/mcp` answers `404`. The setting is shown on `Settings` → `Security`.
+Restart the web app. Without it, `/mcp` answers `404`. The setting is shown in `Administration` → `Security`.
 
 
 ## Connect Claude Code or VS Code

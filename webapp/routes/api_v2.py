@@ -17,7 +17,7 @@ from modules import current_user, errors, permission_config, permissions
 from modules.application import deployments, object_details
 from modules.db import api_token_data
 
-from web_modules import app_login, audit, http_functions, two_factor
+from web_modules import app_login, audit, http_functions, route_kind, two_factor
 
 
 # Documents the token in OpenAPI. auto_error=False: the session of the web app works as well
@@ -88,7 +88,7 @@ class Step_Change(Strict):
 
 class Token_Create(Strict):
     name: str = Field(..., description="To recognize it, e.g. the client which uses it", max_length=app_login.MAX_TOKEN_NAME_LENGTH)
-    scope: Literal['read', 'write'] = Field('write', description="`read`: only GET requests")
+    scope: Literal['read', 'write'] = Field('write', description="`read`: only endpoints which read, whatever the HTTP method (and the reading tools of the MCP server)")
     expires_in_days: int|None = Field(None, description="Default and maximum: C_TOKEN_MAX_DAYS of the installation")
 
 
@@ -125,6 +125,7 @@ def deployment(meta_file_id: int, status: int=200):
 #---------------------------------------------------------
 
 @router.get('/projects', tags=[DEPLOYMENTS], summary="Projects with the number of their deployments per status")
+@route_kind.read
 def get_projects(request: Request):
 
     from routes import routes
@@ -134,6 +135,7 @@ def get_projects(request: Request):
 
 
 @router.get('/workflows', tags=[DEPLOYMENTS], summary="Workflows the user may read")
+@route_kind.read
 def get_workflows(request: Request):
 
     from routes import routes
@@ -146,6 +148,7 @@ def get_workflows(request: Request):
 #---------------------------------------------------------
 
 @router.get('/deployments', tags=[DEPLOYMENTS], response_model=Deployment_Page, summary="Deployments, newest first")
+@route_kind.read
 def list_deployments(request: Request, project: str|None=None, status: str|None=None,
                      search: str|None=Query(None, description="All words (any case, also parts of words) in project, version, workflow, commit "
                                                                "or a value of the custom data, e.g. a ticket or the name of a build package"),
@@ -158,6 +161,7 @@ def list_deployments(request: Request, project: str|None=None, status: str|None=
 
 
 @router.post('/deployments', tags=[DEPLOYMENTS], status_code=201, summary="Create a deployment")
+@route_kind.write
 def create_deployment(request: Request, body: Deployment_Create):
 
     mf = deployments.create_deployment(body.workflow, custom_data=body.custom_data, compiles=body.compiles, commit=body.commit, object_list=body.object_list)
@@ -166,12 +170,14 @@ def create_deployment(request: Request, body: Deployment_Create):
 
 
 @router.get('/deployments/{meta_file_id}', tags=[DEPLOYMENTS], summary="A deployment with its stages, steps and objects")
+@route_kind.read
 def get_deployment(request: Request, meta_file_id: int):
     return http_functions.get_json_response(deployments.get_deployment(meta_file_id).get_all_data_as_dict())
 
 
 
 @router.post('/deployments/{meta_file_id}/cancel', tags=[DEPLOYMENTS], summary="Cancel a deployment (a running stage isn't stopped)")
+@route_kind.write
 def cancel_deployment(request: Request, meta_file_id: int):
 
     deployments.cancel_deployment(meta_file_id)
@@ -180,6 +186,7 @@ def cancel_deployment(request: Request, meta_file_id: int):
 
 
 @router.post('/deployments/{meta_file_id}/reset', tags=[DEPLOYMENTS], summary="A deployment which hangs in process: its status follows from its stages")
+@route_kind.write
 def reset_deployment(request: Request, meta_file_id: int):
 
     deployments.reset_deployment(meta_file_id)
@@ -188,6 +195,7 @@ def reset_deployment(request: Request, meta_file_id: int):
 
 
 @router.patch('/deployments/{meta_file_id}/custom-data', tags=[DEPLOYMENTS], summary="Change editable fields of the custom data")
+@route_kind.write
 def edit_custom_data(request: Request, meta_file_id: int, body: Custom_Data_Change):
 
     changed = deployments.edit_custom_data(meta_file_id, body.fields)
@@ -196,6 +204,7 @@ def edit_custom_data(request: Request, meta_file_id: int, body: Custom_Data_Chan
 
 
 @router.patch('/deployments/{meta_file_id}/objects', tags=[DEPLOYMENTS], summary="Include (ready) or exclude objects")
+@route_kind.write
 def set_objects_ready(request: Request, meta_file_id: int, body: Objects_Change):
 
     result = deployments.set_objects_ready(meta_file_id, [o.dict() for o in body.objects], body.ready)
@@ -205,6 +214,7 @@ def set_objects_ready(request: Request, meta_file_id: int, body: Objects_Change)
 
 @router.patch('/deployments/{meta_file_id}/objects/{object_id}', tags=[DEPLOYMENTS],
               summary="Change the level and/or the properties of an object (properties go into commands: permission `edit-current-workflow`)")
+@route_kind.write
 def change_object(request: Request, meta_file_id: int, object_id: int, body: Object_Change):
 
     result = deployments.change_object(meta_file_id, object_id, level=body.level, properties=body.properties,
@@ -215,6 +225,7 @@ def change_object(request: Request, meta_file_id: int, object_id: int, body: Obj
 
 @router.get('/deployments/{meta_file_id}/objects/{object_id}', tags=[DEPLOYMENTS],
             summary="Details of an object: its library in each stage, its source, its previous deployment, the steps which name it")
+@route_kind.read
 def get_object(request: Request, meta_file_id: int, object_id: int):
     return http_functions.get_json_response(object_details.get_object_details(meta_file_id, object_id))
 
@@ -222,6 +233,7 @@ def get_object(request: Request, meta_file_id: int, object_id: int):
 
 @router.get('/deployments/{meta_file_id}/objects/{object_id}/source', tags=[DEPLOYMENTS],
             summary="The source of an object as it was deployed; with compare=true the changes since its previous deployment")
+@route_kind.read
 def get_object_source(request: Request, meta_file_id: int, object_id: int, compare: bool=False):
     return http_functions.get_json_response(object_details.get_object_source(meta_file_id, object_id, compare=compare))
 
@@ -229,6 +241,7 @@ def get_object_source(request: Request, meta_file_id: int, object_id: int, compa
 
 @router.get('/deployments/{meta_file_id}/compile-list', tags=[DEPLOYMENTS],
             summary="The compile list of the deployment, one row per source, page by page")
+@route_kind.read
 def get_compile_list(request: Request, meta_file_id: int, search: str='', limit: int=Query(50), cursor: str|None=None):
 
     rows, total, next_cursor = object_details.get_compile_list(meta_file_id, search=search, limit=limit, cursor=cursor)
@@ -237,12 +250,14 @@ def get_compile_list(request: Request, meta_file_id: int, search: str='', limit:
 
 
 @router.get('/deployments/{meta_file_id}/history', tags=[DEPLOYMENTS], summary="Who did what when, oldest first")
+@route_kind.read
 def get_history(request: Request, meta_file_id: int):
     return page(deployments.get_history(meta_file_id))
 
 
 
 @router.get('/deployments/{meta_file_id}/jobs', tags=[JOBS], summary="Runs of the stages by the processing service")
+@route_kind.read
 def get_jobs(request: Request, meta_file_id: int):
     return page(deployments.get_jobs(meta_file_id))
 
@@ -254,6 +269,7 @@ def get_jobs(request: Request, meta_file_id: int):
 
 @router.post('/deployments/{meta_file_id}/stages/{stage_id}/runs', tags=[STAGES], status_code=202,
              summary="Run a stage in the background, or schedule it (run_at)")
+@route_kind.write
 def run_stage(request: Request, meta_file_id: int, stage_id: int, body: Run_Create|None=None):
 
     body = body or Run_Create()
@@ -263,6 +279,7 @@ def run_stage(request: Request, meta_file_id: int, stage_id: int, body: Run_Crea
 
 
 @router.post('/deployments/{meta_file_id}/stages/{stage_id}/reset', tags=[STAGES], summary="Set a stage back to ready")
+@route_kind.write
 def reset_stage(request: Request, meta_file_id: int, stage_id: int, body: Stage_Reset):
 
     stage = deployments.reset_stage(meta_file_id, stage_id, body.kind)
@@ -272,6 +289,7 @@ def reset_stage(request: Request, meta_file_id: int, stage_id: int, body: Stage_
 
 @router.post('/deployments/{meta_file_id}/stages/{stage_id}/approvals', tags=[STAGES], status_code=201,
              summary="Approve a stage with the four-eyes check")
+@route_kind.write
 def approve_stage(request: Request, meta_file_id: int, stage_id: int):
 
     approval = deployments.approve_stage(meta_file_id, stage_id, confirm=lambda: two_factor.require_recent_code(request))
@@ -280,6 +298,7 @@ def approve_stage(request: Request, meta_file_id: int, stage_id: int):
 
 
 @router.patch('/deployments/{meta_file_id}/steps/{step_id}', tags=[STAGES], summary="Whether a failure of the step stops the stage")
+@route_kind.write
 def change_step(request: Request, meta_file_id: int, step_id: int, body: Step_Change):
 
     stage, _ = deployments.find_step(deployments.get_deployment(meta_file_id), step_id)
@@ -290,6 +309,7 @@ def change_step(request: Request, meta_file_id: int, step_id: int, body: Step_Ch
 
 
 @router.get('/deployments/{meta_file_id}/steps/{step_id}/log', tags=[STAGES], summary="The runs of a step with their output")
+@route_kind.read
 def get_step_log(request: Request, meta_file_id: int, step_id: int):
     return page(deployments.get_step_log(meta_file_id, step_id))
 
@@ -300,6 +320,7 @@ def get_step_log(request: Request, meta_file_id: int, step_id: int):
 #---------------------------------------------------------
 
 @router.delete('/jobs/{job_id}', tags=[JOBS], status_code=204, summary="Remove a run from the queue (before it has started)")
+@route_kind.write
 def cancel_job(request: Request, job_id: int):
 
     deployments.cancel_job(job_id)
@@ -317,6 +338,7 @@ def token_view(token: dict) -> dict:
 
 
 @router.get('/tokens', tags=[TOKENS], summary="The own API tokens (web app only)")
+@route_kind.read
 def list_tokens(request: Request):
 
     two_factor.require_session(request)
@@ -325,6 +347,7 @@ def list_tokens(request: Request):
 
 
 @router.post('/tokens', tags=[TOKENS], status_code=201, summary="Create an API token (web app only). The token is in the answer once.")
+@route_kind.write
 def create_token(request: Request, body: Token_Create):
 
     two_factor.require_recent_code(request)
@@ -337,6 +360,7 @@ def create_token(request: Request, body: Token_Create):
 
 
 @router.delete('/tokens/{token_id}', tags=[TOKENS], status_code=204, summary="Delete an own token; admins: the token of any user (web app only)")
+@route_kind.write
 def delete_token(request: Request, token_id: int):
 
     two_factor.require_session(request)

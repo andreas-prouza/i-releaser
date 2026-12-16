@@ -1,9 +1,10 @@
 # Read or write is decided by the HTTP method (token scope, CSRF)
 
-- **Status:** draft (see [open questions](#open-questions))
+- **Status:** finished (2026-12-16, see [solution](#solution); open questions answered 2026-12-16, see [decisions](#decisions-2026-12-16))
 - **Type:** security
-- **Priority:** P1
-- **Found:** 2026-12-15, code review (not reproduced: the test web server doesn't run on Windows, `fcntl`)
+- **Priority:** P0 (was P1)
+- **Found:** 2026-12-15, code review. Reproduced 2026-12-16 with the test web server on Linux: a token with the scope `read` cancels a deployment (`GET /api/cancel_deployment/{id}`), runs a stage (`GET /api/run_stage/...`) and creates a deployment (`GET /api/start_workflow/{wf}`), each `200`. The same requests with `POST` get `403`.
+- **Fixed in:** 4.2.0
 - **Confidential:** don't publish before the fix is released
 
 
@@ -42,15 +43,15 @@ Two hand-made lists (`V1_READ_POSTS`, `ACTIONS_WITHOUT_GET`) correct the rule fo
 4. **Maintenance:** a new route is read or write without anyone deciding it. The two lists have to be kept up to date by hand.
 
 
-## Requirements (proposal)
+## Requirements
 
-1. **Every route declares its kind:** `read` (changes no data) or `write`. A route without a declaration counts as `write` (deny by default). This includes v1, v2, pages and custom routes.
-   Data of the own session (e.g. the selected project) counts as reading, see [open question 4](#open-questions).
+1. **Every route declares its kind** with a decorator next to its function (`@route_kind.read` or `@route_kind.write`), also the handlers of the v2 router: `read` (changes no data) or `write`. A route of the web app without a declaration counts as `write` (deny by default). This includes v1, v2 and pages; custom routes see requirement 6.
+   Data of the own session (e.g. the selected project) and the audit entry of a viewed log count as reading, see [open question 4](#open-questions).
 2. **Scope `read`** of a token: only routes of the kind `read`, whatever the method. A `write` route answers `403` ("This API token can only read (scope 'read')"). `V1_READ_POSTS` is removed.
-3. **CSRF:** with a session cookie, a `write` route needs an `Origin` or `Referer` of the own host, whatever the method (also `GET`). `ACTIONS_WITHOUT_GET` is removed, or kept only for the `405` message (see [open question 3](#open-questions)).
+3. **CSRF:** with a session cookie, a `write` route needs an `Origin` or `Referer` of the own host, whatever the method (also `GET`). `ACTIONS_WITHOUT_GET` and its `405` are removed.
 4. A token with the scope `write` may still call the v1 actions with `GET` (deprecated, removed in the next major version, as decided in [CSRF by a link](csrf-actions-via-get.md)).
 5. The middleware finds the route of the request before it is called (the routes of the app, `route.matches(scope)`) and reads its kind. A path without a route stays `404`, as today.
-6. Custom routes declare their kind with the same helper. One without a declaration counts as `write` and is listed with a warning on the settings page (like a custom route with an error today).
+6. Custom routes declare their kind with the same decorator. **Transition:** a custom route without a declaration keeps today's rule (`read` for `GET`, `HEAD`, `OPTIONS`, `write` for other methods) and is listed with a warning on the settings page (like a custom route with an error today), and in the log at the start. With the next major version it counts as `write`.
 7. The [MCP server](../features/mcp-server.md) uses the same rule for its tools (each tool declares `read` or `write`).
 8. Documentation:
    * [webapi.md](../webapi.md) and [permissions.md](../permissions.md): scope `read` = "reading endpoints", not "`GET`";
@@ -59,18 +60,20 @@ Two hand-made lists (`V1_READ_POSTS`, `ACTIONS_WITHOUT_GET`) correct the rule fo
    * `CHANGELOG.md`.
 
 
-## Acceptance criteria (proposal)
+## Acceptance criteria
 
-- [ ] Test: a read token with `GET` on each path of [defect 1](#defects) → `403`, nothing changed (deployment status, no new deployment, queue unchanged).
-- [ ] Test: a read token with `POST` on reading routes (`get_meta_file_json`, `list_deployments`, `/show_details/...`) → allowed.
-- [ ] Test: every route of the web app has a kind (the test goes through all routes of the app, so a new route without one fails).
-- [ ] Test: a custom route without a declaration is treated as `write`:
-  - [ ] read token → `403`;
-  - [ ] session with another origin → `403`;
-  - [ ] the settings page lists it.
-- [ ] Test: a custom `write` route with `GET`, a session and another origin → `403`. With the own origin → works.
-- [ ] Test: a write token still works with `GET` on the v1 actions (with `Deprecation: true`).
-- [ ] The existing tests pass, including the browser tests (all buttons of the web app work).
+Tests: [tests/test_route_kind.py](../../tests/test_route_kind.py), [tests/test_web_security.py](../../tests/test_web_security.py) (section csrf-actions-via-get), [tests/test_api_v2.py](../../tests/test_api_v2.py) (`test_tokens_with_name_scope_and_expiry`).
+
+- [x] Test: a read token with `GET` on each path of [defect 1](#defects) → `403`, nothing changed (deployment status, no new deployment, queue unchanged).
+- [x] Test: a read token with `POST` on reading routes (`get_meta_file_json`, `list_deployments`, `/show_details/...`) → allowed.
+- [x] Test: every route of the web app has a kind (the test goes through all routes of the app, so a new route without one fails).
+- [x] Test: a custom route without a declaration keeps the rule by its method (transition, requirement 6):
+  - [x] `GET` with a read token → allowed; `POST` with a read token → `403`;
+  - [x] the settings page lists it with a warning.
+- [x] Test: a custom route declared `write`: a read token with `GET` → `403`; `GET` with a session and another origin → `403`; with the own origin → works.
+- [x] Test: a v1 action with `GET`, a session and another origin → `403` (no `405` anymore); with the own origin → works.
+- [x] Test: a write token still works with `GET` on the v1 actions (with `Deprecation: true`).
+- [x] The existing tests pass, including the browser tests (all buttons of the web app work).
 
 
 ## Non-goals
@@ -80,7 +83,58 @@ Two hand-made lists (`V1_READ_POSTS`, `ACTIONS_WITHOUT_GET`) correct the rule fo
 * `SameSite=Strict` (decided against in [CSRF by a link](csrf-actions-via-get.md)).
 
 
+## Solution
+
+* [route_kind.py](../../webapp/web_modules/route_kind.py): the decorators `@route_kind.read` and `@route_kind.write` set the attribute `route_kind` on the function of the route.
+  [routes.py](../../webapp/routes/routes.py), [api_v2.py](../../webapp/routes/api_v2.py), [mcp.py](../../webapp/routes/mcp.py) and [initial.py](../../webapp/routes/initial.py) (`/docs`, `/openapi.json`) declare every route.
+* [webmiddleware.py](../../webapp/routes/webmiddleware.py) `get_route_kind`: the first route of the app with `Match.FULL` (path and method), as the router finds it; its declaration, else for a custom route its method, else `write`.
+  `V1_READ_POSTS` and `ACTIONS_WITHOUT_GET` are removed.
+* [index.py](../../webapp/index.py) `load_custom_routes` registers the routes of each custom route file; those without a declaration are logged with a warning and listed on the settings page (`/settings`, like a custom route with an error).
+
+```mermaid
+flowchart TD
+    R[Request] --> F{"Route with this path<br>and method?"}
+    F -- no --> N["kind: none<br>the router answers 404 / 405, nothing runs"]
+    F -- yes --> D{"declared?<br>@route_kind.read / .write"}
+    D -- yes --> K[its kind]
+    D -- no --> C{custom route?}
+    C -- yes --> M["GET, HEAD, OPTIONS: read<br>others: write<br>(warning, transition)"]
+    C -- no --> W["write (deny by default)"]
+    K --> A{authentication}
+    M --> A
+    W --> A
+    A -- "session cookie" --> S{"write or not GET/HEAD/OPTIONS?"}
+    S -- yes --> O{"Origin / Referer<br>of the own host?"}
+    O -- no --> X1[403]
+    O -- yes --> OK[route runs]
+    S -- no --> OK
+    A -- "token, scope read" --> T{write?}
+    T -- yes --> X2["403 (scope 'read')"]
+    T -- no --> OK
+    A -- "token, scope write" --> OK
+```
+
+Decisions of the implementation:
+
+* **No route, or the wrong method** (no `Match.FULL`): no kind, the middleware lets the router answer `404` or `405`. Nothing runs, so nothing needs to be refused. Example: `POST /api/get_meta_file_json/1/../../cancel_deployment/1` with a read token is now `404` (before: `403`).
+* **The CSRF check stays for every method other than `GET`, `HEAD`, `OPTIONS`**, also for `read` routes: nothing is checked less than before. New is the check for `write` routes with `GET`; it replaces the `405`.
+* **Also `read`:** `/login` (the login form, the session isn't logged in yet), `/project/{project}` (the selected project of the own session), `/log/...` and `/settings/audit.csv` (only the audit entry of the view). `GET /api/start_workflow/{wf}` is `write`.
+* **The MCP server route** (`POST /mcp`) is `read`: it checks the scope of the token per tool (`kind` of the tool, [mcp-server.md](../features/mcp-server.md)).
+* **A test goes through all routes of the app** (`test_every_route_of_the_web_app_declares_its_kind`): a new route without a declaration fails the tests instead of being `write` unnoticed.
+
+
+## Decisions (2026-12-16)
+
+* **Decorator** next to the function of the route, also for the v2 router and custom routes (question 1).
+* **Custom routes without a declaration: a transition** (question 2). They keep the rule by their method and get a warning on the settings page; `write` by default comes with the next major version. Installations with custom routes add the declaration with this update.
+* **Same-origin check for every `write` route with a session, whatever the method** (question 3). `ACTIONS_WITHOUT_GET` and its `405` are removed.
+* **Pages with `GET` and `POST` count as `read`** (question 4, checked in the code): `/`, `/list-objects`, `/user`, `/workflows`, `/settings`, `/show_details/...` only read with `POST` too; `/project/{project}` only changes the selected project of the own session; `/log/...` only writes the audit entry `log_viewed`.
+* **P0** (question 5): reproduced, and read tokens (dashboards, monitors, the OBI extension) are spread more widely than write tokens.
+
+
 ## Open questions
+
+All answered 2026-12-16, see [decisions](#decisions-2026-12-16).
 
 1. **How a route declares its kind:**
    * a decorator on the function (e.g. `@route_kind.read`), next to the code;

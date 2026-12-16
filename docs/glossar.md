@@ -95,11 +95,12 @@ Each implementation adds the abbreviations and terms it introduces.
 | Recovery code | One-time code to log in when the authenticator app isn't available (see [2FA](features/two-factor-authentication.md)) |
 | Repository | The code which loads and stores the objects of the domain in the database |
 | Retention | How long data is kept before it's removed (see [data retention](features/data-retention.md)) |
+| Route kind | Whether a route of the web app reads or writes, declared with `@route_kind.read` or `@route_kind.write` on its function. It decides the scope `read` of a token and the CSRF check, not the HTTP method (see [custom routes](scripts.md#read-or-write)) |
 | Run immediate | `run_immediate`: a stage runs by itself as soon as it becomes ready |
 | Scheduled run | Run of a stage at a date and time (`Run at…`, `run_at`), see [processing service](processing-service.md#scheduled-runs) |
+| Scope | What an [API token](permissions.md#api-tokens) may do: `read` (only routes which read, see route kind) or `write` |
 | Search text | `meta_files.search_text`: the values of the custom data as plain text, for the [search of deployments](mcp.md#find-a-deployment-by-ticket) (the custom data itself is compressed) |
 | Secure cookie | Cookie with the flag `Secure`: the browser stores and sends it only over HTTPS and for `http://localhost`. The session cookie has it with `C_COOKIE_SECURE = True` (see [installation](installation.md#production-checklist)) |
-| Scope | What an [API token](permissions.md#api-tokens) may do: `read` (only reading requests) or `write` |
 | Source library | `lib` of a deploy object: the library it comes from (development library). The library it goes to is the production library (`prod_lib`), or its mapping of the stage |
 | Stage | A part of the workflow, usually an environment or phase (`BUILD`, `TEST`, `PROD`), see [concepts](concepts.md#terms) |
 | State transition | A change of a status which is allowed by the status table of the [core redesign](features/core-redesign.md#target); written as one conditional SQL update |

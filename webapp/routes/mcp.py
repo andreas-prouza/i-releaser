@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from etc import constants
 from modules import current_user, errors, version
-from web_modules import http_functions, mcp_tools
+from web_modules import http_functions, mcp_tools, route_kind
 
 
 MCP_PATH = '/mcp'
@@ -71,6 +71,8 @@ async def read_body(request: Request) -> bytes|None:
 
 
 
+# The scope of a token is checked per tool (mcp_tools.get_tools), not for the route: every call is a POST /mcp
+@route_kind.read
 async def handle(request: Request):
     """POST /mcp: one JSON-RPC message"""
 

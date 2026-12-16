@@ -1,6 +1,6 @@
 # Protect TOTP secrets at rest and tighten DB file permissions
 
-- **Status:** draft
+- **Status:** draft, deferred (2026-12-16: skipped for now; the open questions stay open)
 - **Type:** security
 - **Priority:** P2
 - **Found:** 2026-11-26, code review

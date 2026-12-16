@@ -158,8 +158,10 @@ def create_data(server: Web_Server) -> dict:
         assert anna.run_stage(parallel, stage)[0] == 200
         anna.wait_for_stage(parallel, stage)
 
-    # A token for the user page
-    anna.post('/api/generate_user_key')
+    # Tokens for the user page: one per client (docs/permissions.md#api-tokens), the MCP client only reads (docs/mcp.md)
+    for name, scope in [('Claude Code (MCP)', 'read'), ('OBI build', 'write')]:
+        status, answer = anna.post_json('/api/v2/tokens', {'name': name, 'scope': scope, 'expires_in_days': 90})
+        assert status == 201, answer
 
     return {'finished': finished, 'current': current, 'parallel': parallel}
 
@@ -247,8 +249,10 @@ def make_screenshots(out_dir: str, browser=None) -> list[str]:
         open_page(f"/show_details/{ids['parallel']}")
         save('parallel', page.locator('.ir-flow-scroll'))
 
+        # The page down to the end of the box of the tokens
         open_page('/user')
-        save('http-token', height=360)
+        tokens = page.locator('section[aria-labelledby="token-title"]').bounding_box()
+        save('http-token', height=round(tokens['y'] + tokens['height'] + 24))
 
         open_page(f"/show_details/{ids['finished']}")
         page.locator('[data-rollback]').click()

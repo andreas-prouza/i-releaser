@@ -11,7 +11,7 @@
 `reset_stage_status` and `reset_deployment_status` ([routes.py:441](../../webapp/routes/routes.py#L441), [routes.py:485](../../webapp/routes/routes.py#L485))
 set stages from `in process` back to `ready`, without any check:
 
-* The web app only shows the reset button one minute after the last change of the stage ([flowchart.py:111](../../webapp/web_modules/flowchart.py#L111)). The API has no such rule.
+* The web app only shows the reset button one minute after the last change of the stage (`flowchart.py:111`). The API has no such rule.
 * Neither checks the jobs of the processing service. A stage which is running in a job can be reset and started a second time.
 * In thread mode a running stage can't be detected from another worker process at all.
 

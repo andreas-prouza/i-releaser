@@ -27,7 +27,7 @@
 * What exists already and can be reused:
   * **Use cases:** every action is one function in [deployments.py](../../modules/application/deployments.py) (create, cancel, run, reset, custom data, approve, objects, check error, cancel job, history, jobs, step log) and [object_details.py](../../modules/application/object_details.py) (object details, source with diff, compile list). They check the permission and write the history. v1 and v2 already share them ([Web API v2](api-v2.md), requirement 7).
   * **API tokens** (`Authorization: Bearer irt_...`) with name, scope `read`/`write` and expiry ([webmiddleware.py](../../webapp/routes/webmiddleware.py), [permissions](../permissions.md#api-tokens)).
-    The middleware decides the scope by the HTTP method today: `GET`, `HEAD` and `OPTIONS` count as reading, plus a list of `POST` paths which only read (`V1_READ_POSTS`).
+    The middleware decided the scope by the HTTP method then: `GET`, `HEAD` and `OPTIONS` count as reading, plus a list of `POST` paths which only read (`V1_READ_POSTS`). Since 2026-12-16 each route declares its kind ([token-scope-by-http-method.md](../bugfixes/token-scope-by-http-method.md)); the route of the MCP server is `read`, the tools decide.
     The HTTP method doesn't tell whether a request reads or changes data, though: `POST` is also used for reading (e.g. when the parameters don't fit into a `GET`).
     For MCP the method says nothing anyway, because every call is a `POST /mcp`.
   * **Body models** of v2 (pydantic 1, `extra = 'forbid'`, `StrictBool`) in [api_v2.py](../../webapp/routes/api_v2.py). They give a JSON Schema (`.schema()`), which can be the `inputSchema` of an MCP tool.
@@ -163,6 +163,8 @@ Found with each of these searches:
 A search finds parts of words: `ABC-1` also finds `ABC-12`. The answer of the tool therefore contains the custom data of each deployment (cut at 1 KB), so the agent can check which one it means without another call.
 
 S2. **Search text:** a new column `meta_files.search_text`, not compressed. It holds the texts and numbers of the custom data, lower case, separated by a line break, at most 4 KB.
+* Short values first, each value once: the cut at 4 KB drops long values (descriptions), never a ticket, branch or commit behind them.
+* Without the compile list `compiles`, which older deployments have in their custom data ([compile list over the limit](../bugfixes/compile-list-over-custom-data-limit.md)).
 * It is written when a deployment is created and when its custom data changes (`edit_custom_data`, scripts which save the deployment).
 * The database update fills it for existing deployments (see [database updates](../technik.md#database-updates)).
 * The search uses `LIKE` with the escaping of `deployment_list_data._escape_like`.
@@ -246,7 +248,8 @@ The template: [`docs/examples/mcp/.mcp.json`](../examples/mcp/.mcp.json).
   - [x] `%` and `_` in the search are no wildcards (`test_search_has_no_wildcards`);
   - [x] deployments of workflows the user may not read are not found (`test_search_only_finds_readable_deployments`, `test_list_with_search`);
   - [x] a change of the custom data changes the search text (`test_search_follows_changes_of_the_custom_data`);
-  - [x] the database update fills the search text of existing deployments (`test_search_text_is_added_to_an_old_database`).
+  - [x] the database update fills the search text of existing deployments (`test_search_text_is_added_to_an_old_database`);
+  - [x] a long description or an old compile list before the ticket doesn't push it out of the search text (`test_search_text_keeps_the_ticket_beside_large_values`).
 - [x] Template [`docs/examples/mcp/.mcp.json`](../examples/mcp/.mcp.json), one for both clients ([decided 2026-12-15](#decisions)).
 - [ ] A check with both clients and the template: Claude Code and the chat of VS Code (agent mode). Each lists the tools and finds a deployment by ticket.
 - [x] Documentation:
@@ -274,7 +277,7 @@ The template: [`docs/examples/mcp/.mcp.json`](../examples/mcp/.mcp.json).
 * **2026-12-15: the search text holds all values of the custom data**, not only configured fields (answers open question 7). The ticket isn't always in the same field, and often not at all: the branch name contains it only on ticket branches, and `jira.ticket-id` is optional.
 * **2026-12-15: setup with `.mcp.json`** in the repository of the sources, token from an environment variable ([setup](#setup-of-a-client)).
 * **2026-12-15: only local clients, Claude Code and VS Code** (answers open question 1). So option A is enough. B, B' and OAuth are not needed.
-* **2026-12-15: the OBI extension doesn't register the server** (option D, answers open question 4). The two templates `.mcp.json` and `.vscode/mcp.json` cover both clients, and Claude Code wouldn't use a server registered by an extension.
+* **2026-12-15: the OBI extension doesn't register the server** (option D, answers open question 4). The template `.mcp.json` covers both clients ([one template](#decisions-of-the-implementation-2026-12-15)), and Claude Code wouldn't use a server registered by an extension.
 * **2026-12-15: the protocol is written by hand** in the web app, without a new package (answers open question 5). The official SDK needs `pydantic` 2, which doesn't install on IBM i. The local clients only need the few methods of [requirement 2](#endpoint).
 * **2026-12-15: priority P3** (answers open question 6). Useful, but nothing is blocked without it.
 * **2026-12-15: no search field in the deployment list of the web app** in this feature (answers open question 8). Later, as a feature of its own, with the same use case.
@@ -290,6 +293,7 @@ The template: [`docs/examples/mcp/.mcp.json`](../examples/mcp/.mcp.json).
 * **Limits of the answers:** custom data 1 KB in lists, 8 KB in `get_deployment`; per stage 50 steps and 20 failed steps (any depth, also the steps of the objects); 100 objects; the last 20,000 characters of stdout and stderr; 100,000 characters of a source or a diff. Each cut is marked (`..._truncated`).
 * **`search_objects`** has the filters as arguments (`project`, `type`, `attribute`, `prod_lib`, `name`) instead of a JSON `filter`: easier for an LLM. **`get_object_lifecycle`** uses the query of the object list (with version and workflow), and answers an error if there is no deployment.
 * **Search:** at most 200 characters and 10 words (`422`, or `isError`). The search text holds strings and numbers, not `true`, `false` and `null`.
+* **2026-12-16, after the review: short values first in the search text.** Before, the values were in the order of the custom data and cut at 4 KB: a long description or an old compile list before `jira.ticket-id` pushed the ticket and the commit out, and the search didn't find the deployment. Now the values are sorted by length, each once, without `compiles`. The order doesn't matter for `LIKE`.
 * **Log** of each call: user, name of the token, tool and the names of the arguments, with `logging.info`.
 
 

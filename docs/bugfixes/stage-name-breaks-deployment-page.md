@@ -8,8 +8,8 @@
 
 ## Current situation
 
-The flow chart of the deployment page is HTML and JavaScript which Python builds as text ([flowchart.py](../../webapp/web_modules/flowchart.py)).
-Each stage gets an id from the base64 code of its name ([flowchart.py:42](../../webapp/web_modules/flowchart.py#L42)), and this id is also used as the name of a JavaScript variable ([flowchart.py:250](../../webapp/web_modules/flowchart.py#L250)):
+The flow chart of the deployment page is HTML and JavaScript which Python builds as text (`flowchart.py`).
+Each stage gets an id from the base64 code of its name (`flowchart.py:42`), and this id is also used as the name of a JavaScript variable (`flowchart.py:250`):
 
 ```js
 let flow_QS0+Qg = document.getElementById("flow_QS0+Qg");   // stage "A->B"

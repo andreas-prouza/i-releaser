@@ -165,12 +165,12 @@ The service doesn't start if the database is older than the code: start the web 
 | The service is stopped | Running stages continue. They are not affected by the restart of the service. |
 | The service crashes or the system is restarted | With `Start automatically` the web app starts it again within `C_SERVICE_WATCHDOG_INTERVAL` seconds (after an IPL: as soon as the web app runs). Otherwise start it by hand. |
 | The service is started twice at the same time | Only one of them runs, the other one ends with `Processing service is already running`. |
-| A stage is started while the service is not running | The stage is added to the queue and you get a warning. The stage shows the button `queued`. It's run as soon as the service has been started. |
-| You don't want to wait for the service | Click on `queued` to remove the stage from the queue. |
-| A job process dies (killed, restart of the system) | The job, its stage and the deployment are set to `failed`. The hook `stage_failed` is called. The stage can be run again (`Continue processing` starts with the step which was not finished). |
+| A stage is started while the service is not running | The stage is added to the queue and you get a warning. The stage shows `queued`, the deployment page says that the service is not running. It's run as soon as the service has been started. |
+| You don't want to wait for the service | `Remove from queue` on the deployment page. |
+| A job process dies (killed, restart of the system) | The job, its stage and the deployment are set to `failed`. The hook `stage_failed` is called. The stage can be run again (`Continue` starts with the step which was not finished). |
 | A stage is started twice | The second start is rejected as long as the first one is queued or running. |
 | A deployment is canceled | Its stages are removed from the queue. A stage which is already running is not stopped (same behaviour as without the service). |
-| More stages are started than `C_SERVICE_MAX_PARALLEL_JOBS` | They wait in the queue (button `queued`) and start one after another. |
+| More stages are started than `C_SERVICE_MAX_PARALLEL_JOBS` | They wait in the queue (`queued`) and start one after another. |
 | The service isn't running at the time of a scheduled run | The run starts when the service is started, if that's within `C_SCHEDULE_MAX_DELAY_MINUTES`. Later it's not run: the job is `failed`, hook `scheduled_run_failed`. |
 | A scheduled run can't start at its time (e.g. an older deployment is still open) | The job is `failed` with the reason, the stage is not touched, hook `scheduled_run_failed`. Run it by hand or schedule it again. |
 

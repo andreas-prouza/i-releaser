@@ -133,6 +133,7 @@ Other attributes are rejected.
 | `remote_dir` | Directory on the target system (transfer script) |
 | `clear_files` | Used by the example save and backup scripts |
 | `lib_replacement_necessary`, `lib_mapping` | Restore into other libraries than the production library, `{"prodlib": "testlib"}` (example script `target_deployment.py`) |
+| `base_dir`, `processing_users` | Accepted for workflow files of older versions, without effect |
 
 
 ## Step actions
@@ -318,7 +319,7 @@ A workflow defines which fields of that json can be edited by a user in the web 
 ]
 ```
 
-* Users need the permission `edit-custom-data` to edit these fields (button `edit` next to `Custom data` on the deployment page).
+* Users need the permission `edit-custom-data` to edit these fields (button `Edit custom data` on the deployment page).
 * Fields which do not exist yet in the custom data are created when they are saved.
 * Only concrete paths are supported (no wildcards or filters):
   * `$.a.b` object keys

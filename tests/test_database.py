@@ -6,7 +6,7 @@ from etc import constants
 import db_tools
 # Before meta_file (circular import)
 from modules import errors, files, version
-from modules.db import app_sqlite, compression
+from modules.db import app_sqlite, compression, search_text
 from modules.db.updates import v_2_0_1, v_2_0_2, v_3_1_0, v_4_2_0
 from modules.deploy_version import Deploy_Version
 from modules.meta_file_status import Meta_file_status
@@ -292,8 +292,32 @@ class TestUpdateSteps(Database_Test):
         with app_sqlite.get_db_connection() as conn:
             rows = [row[0] for row in conn.execute("SELECT search_text FROM meta_files ORDER BY id")]
 
-        # Values in lower case, not the names of the fields, not true/false/null
-        self.assertEqual(rows, ['abc-12\n3', None, None])
+        # Values in lower case, short ones first, not the names of the fields, not true/false/null
+        self.assertEqual(rows, ['3\nabc-12', None, None])
+
+
+    def test_search_text_keeps_the_ticket_beside_large_values(self):
+        """A long value before the ticket (an old compile list, a long description) must not push it out of the search text"""
+
+        custom_data = {
+            'timestamp': '2026-12-14 14:36:58.108725',
+            'package': {'name': 'abc-12-new-invoice', 'description': 'INV001R ' + 'x' * search_text.MAX_LENGTH},
+            # Deployments created before docs/bugfixes/compile-list-over-custom-data-limit.md
+            'compiles': [{'source': f"src/qrpglesrc/pgm{i:04}.rpgle", 'cmds': [f"CRTBNDRPG PGM(LIB/PGM{i:04})"]} for i in range(200)],
+            'git': {'branch': 'abc-12-new-invoice', 'commit': '1e4a16c7b8f7d04f9ce4371d2539f4f7a8fd8179'},
+            'jira': {'ticket-id': 'ABC-12'},
+        }
+
+        text = search_text.get_search_text(custom_data)
+        lines = text.split('\n')
+
+        self.assertLessEqual(len(text), search_text.MAX_LENGTH)
+        for value in ['abc-12', 'abc-12-new-invoice', '1e4a16c7b8f7d04f9ce4371d2539f4f7a8fd8179', '2026-12-14 14:36:58.108725']:
+            self.assertIn(value, lines)
+        # Each value once, the compile list not at all, the long description as far as it fits
+        self.assertEqual(lines.count('abc-12-new-invoice'), 1)
+        self.assertNotIn('pgm0000', text)
+        self.assertTrue(lines[-1].startswith('inv001r x'))
 
 
     def test_action_options_are_added_to_an_old_database(self):

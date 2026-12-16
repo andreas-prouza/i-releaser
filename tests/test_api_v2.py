@@ -354,7 +354,11 @@ def test_tokens_with_name_scope_and_expiry(server):
     assert status == 200 and deployment_id in [d['meta_file_id'] for d in data]
     # Not the actions of a deployment
     assert_error(*call(reader, 'POST', f"/api/cancel_deployment/{deployment_id}")[:2], 403, "scope 'read'")
-    assert_error(*call(reader, 'POST', f"/api/get_meta_file_json/{deployment_id}/../../cancel_deployment/{deployment_id}")[:2], 403)
+    # A path with "..": no route matches, so nothing runs (404)
+    status, _, _ = call(reader, 'POST', f"/api/get_meta_file_json/{deployment_id}/../../cancel_deployment/{deployment_id}")
+    assert status in (403, 404)
+    status, data, _ = call(reader, 'POST', f"/api/get_meta_file_json/{deployment_id}")
+    assert status == 200 and data['general']['status'] != 'canceled'
 
     # A token can't create or delete tokens
     assert_error(*call(reader, 'GET', '/api/v2/tokens')[:2], 403, 'not with an API token')

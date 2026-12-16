@@ -111,8 +111,10 @@ flowchart LR
 
 ### CSRF
 
-For requests with a session cookie, `WebMiddleware.check_session_request` requires `POST` for actions and an `Origin` or `Referer` of the own host. API tokens aren't sent automatically by browsers, so requests with a token don't need this.
+For requests with a session cookie, `WebMiddleware.check_session_request` requires an `Origin` or `Referer` of the own host for every route which writes, whatever its method (also `GET`, which the v1 actions still accept for API clients), and for every method other than `GET`, `HEAD`, `OPTIONS`. API tokens aren't sent automatically by browsers, so requests with a token don't need this.
 No CSRF token: the header check needs no changes in the pages, and all current browsers send `Origin` with `POST`.
+
+Whether a route reads or writes ([route kind](glossar.md)) is declared next to its function with `@route_kind.read` or `@route_kind.write` ([route_kind.py](../webapp/web_modules/route_kind.py)), not decided by the HTTP method. The middleware finds the route of the request as the router does (`route.matches(scope)`, `Match.FULL`) and reads its declaration. The same kind decides the scope `read` of an API token. A route of the web app without a declaration counts as `write`, and a test fails for it; a custom route without one follows its method for now, with a warning. Details: [token-scope-by-http-method.md](bugfixes/token-scope-by-http-method.md#solution).
 
 ### Content-Security-Policy
 
@@ -151,7 +153,7 @@ The steps of a stage are a part of the page (`GET /show_details/{id}/stage/{stag
 ### Scripts of the web pages
 
 Scripts are files: ES modules in `webapp/static/assets/js/` (`app/` the helpers, `pages/` one file per page), without a build step. Templates contain only `<script src>` and data blocks (`<script type="application/json">`), no `on...=` attributes ([rules](features/web-ui-scripts.md#rules)).
-`tests/test_web_scripts.py` checks the rules; templates which are not moved yet are listed in `LEGACY_TEMPLATES` and moved with their step of the [modernization](features/web-ui-modernization.md).
+`tests/test_web_scripts.py` checks the rules for all templates, without exceptions (since the [modernization](features/web-ui-modernization.md) is finished).
 `app/api.js` is the one `fetch` of the pages: errors of the server become exceptions with the server's message, `401` shows `Your session has ended`. It sends `X-Requested-With: fetch`, so the web app answers errors as JSON also for parts of pages (`WebMiddleware.wants_html`). `app/theme.js` is the only script in `<head>`: it sets the theme before the page is drawn.
 
 ### Placeholders
@@ -166,7 +168,7 @@ The middleware decides on `request.scope['path']` (`get_path`), the path the rou
 
 `pydantic` 2 doesn't install on IBM i: `pydantic-core` needs Rust (checked 2026-11-04).
 So `fastapi` stays at 0.125.0, the newest version with `pydantic` 1, and with it `starlette` at 0.50.0.
-If this line gets new advisories, the way out is plain Starlette 1.x without FastAPI (the app uses no `pydantic` models or `Depends`).
+If this line gets new advisories, the way out is plain Starlette 1.x without FastAPI. That needs a replacement for what uses FastAPI and `pydantic` 1: the body models and `Depends` of the Web API v2 (`routes/api_v2.py`, with the OpenAPI description of `/docs`) and the arguments of the MCP tools (`web_modules/mcp_tools.py`).
 
 ### MCP server
 
@@ -183,7 +185,8 @@ specification is added to `PROTOCOL_VERSIONS` after checking what it changes ([f
 ### Search of deployments
 
 The custom data is stored compressed (`meta_files.custom_data`). So its values are also in `meta_files.search_text`, as text in lower case, one value
-per line, at most 4 KB (`modules/db/search_text.py`). It is written with the custom data: when a deployment is created, saved, or its custom data changes
+per line, at most 4 KB (`modules/db/search_text.py`). Short values come first and each value once, without the old compile list `compiles`: the cut at 4 KB
+only drops long values, never a ticket or commit behind them. It is written with the custom data: when a deployment is created, saved, or its custom data changes
 (`meta_file_data._get_values`, `add_meta_file`, `change_custom_data`). The database update 9 fills it for existing deployments.
 The search (`deployment_list_data.get_page`) needs each word in project, version, workflow, commit or search text, with `LIKE` (no index: a few thousand deployments).
 
@@ -215,6 +218,9 @@ Criteria: see [architektur.md](architektur.md). Checked on 2026-11-01.
 | `playwright` 1.65.2 (`microsoft/playwright-python`, Apache-2.0, checked 2026-11-19) | Browser tests (`requirements-dev.txt`) | 15115 | 1258 | OK |
 | `jsonschema` 4.17.3 (`python-jsonschema/jsonschema`, MIT; checked 2026-11-24) | Test of the JSON schemas in `docs/schema/` (`requirements-dev.txt` only) | 4998 | 730 | OK |
 | `pytest-xdist` 3.8.0 (`pytest-dev/pytest-xdist`, MIT, active; checked 2026-11-24) | Runs the tests in parallel (`requirements-dev.txt` only, `pytest.ini`); its dependency `execnet` is part of pytest-dev too | 1934 | 307 | OK |
+| `ruff` 0.17.6 (`astral-sh/ruff`, MIT; checked 2026-11-24) | Lint (`requirements-dev.txt` only, rules in `pyproject.toml`, [code quality](features/code-quality-tooling.md)) | 51400 | 2775 | OK |
+| `pytest-timeout` 2.4.0 (`pytest-dev/pytest-timeout`, MIT; checked 2026-11-24) | A time limit per test (`requirements-dev.txt` only, `pytest.ini`) | 264 | 82 | OK |
+| `coverage` 7.17.5 (`coveragepy/coveragepy`, Apache-2.0; checked 2026-11-24) | Coverage of the tests (`requirements-dev.txt` only, `pyproject.toml`) | 3433 | 567 | OK |
 | `qrcode` 8.2 (`lincolnloop/python-qrcode`, BSD, pure Python, no dependencies; checked 2026-11-23) | QR code of the [two-factor authentication](features/two-factor-authentication.md) (`requirements.txt`), as SVG without Pillow | 4960 | 752 | OK |
 | `swagger-ui-dist` 5.35.0 (JavaScript, `webapp/static/assets/swagger-ui/`, checked 2026-11-17) | `/docs`, instead of the copy FastAPI loads from a CDN | 29085 | 9245 | OK |
 
