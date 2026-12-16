@@ -2,7 +2,10 @@
 Queries of the lists of the web app (docs/features/web-ui-lists.md): open deployments per project,
 the current stage of each deployment of a list, and the objects page by page.
 """
-from modules.db import app_sqlite
+import json
+import logging
+
+from modules.db import app_sqlite, compression
 
 
 CLOSED = ('finished', 'canceled')
@@ -24,13 +27,21 @@ def _workflow_filter(column: str, workflows: list[str]|None) -> tuple[str, list]
 
 
 
-def get_page(workflows: list[str]|None, project: str|None=None, status: str|None=None, before_id: int|None=None, limit: int=50) -> list[dict]:
+# Each word of a search has to be in one of them (docs/features/mcp-server.md#search-of-deployments, S1)
+SEARCH_COLUMNS = ['dv.project', 'CAST(dv.version AS TEXT)', 'wd.name', 'mf.commit_hash', 'mf.search_text']
+
+
+
+def get_page(workflows: list[str]|None, project: str|None=None, status: str|None=None, before_id: int|None=None, limit: int=50,
+             words: list[str]|None=None, with_custom_data: bool=False) -> list[dict]:
     """
     Deployments newest first (Web API v2, docs/features/api-v2.md), one page.
 
     Args:
         workflows: Only deployments of these workflows (None: all)
         before_id: Only deployments with a smaller id (the cursor of the page before)
+        words: Only deployments with all these words (in lower case) in project, version, workflow, commit or the values of the custom data
+        with_custom_data: Each row also has `custom_data` (the JSON, or None)
     """
 
     where, params = _workflow_filter('mf.id', workflows)
@@ -40,20 +51,44 @@ def get_page(workflows: list[str]|None, project: str|None=None, status: str|None
             where += f" AND {column} = ?"
             params.append(value)
 
+    for word in words or []:
+        # LIKE ignores the case of ASCII letters; the search text and the words are in lower case, so others match as well
+        where += " AND (" + ' OR '.join(f"{column} LIKE ? ESCAPE '\\'" for column in SEARCH_COLUMNS) + ")"
+        params += ['%' + _escape_like(word) + '%'] * len(SEARCH_COLUMNS)
+
     if before_id is not None:
         where += " AND mf.id < ?"
         params.append(before_id)
 
     with app_sqlite.get_db_connection() as conn:
         rows = conn.execute(f"""SELECT mf.id, dv.project, dv.version, wd.name AS workflow, mf.status, mf.commit_hash AS "commit",
-                                       mf.create_time, mf.update_time
+                                       mf.create_time, mf.update_time{', mf.custom_data' if with_custom_data else ''}
                                   FROM meta_files mf
                                   JOIN deploy_versions dv ON dv.id = mf.deploy_version_id
                                   LEFT JOIN workflow_definitions wd ON wd.meta_file_id = mf.id
                                  WHERE 1 = 1 {where}
                                  ORDER BY mf.id DESC LIMIT ?""", (*params, limit)).fetchall()
 
-    return [dict(row) for row in rows]
+    items = [dict(row) for row in rows]
+
+    if with_custom_data:
+        for item in items:
+            item['custom_data'] = _read_custom_data(item)
+
+    return items
+
+
+
+def _read_custom_data(item: dict):
+
+    if not item['custom_data']:
+        return None
+
+    try:
+        return json.loads(compression.decompress_field(item['custom_data']))
+    except ValueError as e:
+        logging.warning(f"Custom data of deployment {item['id']} is no JSON: {e}")
+        return None
 
 
 

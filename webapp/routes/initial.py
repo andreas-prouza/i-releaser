@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from etc import global_cfg
 from modules import errors, version
 from routes import webmiddleware
-from web_modules import http_functions
+from web_modules import http_functions, route_kind
 
 
 
@@ -39,6 +39,7 @@ class SkipHealthCheck(logging.Filter):
 
 
 
+@route_kind.read
 def show_api_docs(request: Request):
     """Swagger UI from the files of the web app (static/assets/swagger-ui), started by a script file:
     the page works with the Content-Security-Policy, without an inline script (docs/features/web-ui-security-headers.md)"""
@@ -78,6 +79,11 @@ def setup_fastapi(lifespan=None) -> FastAPI:
     app.add_exception_handler(RequestValidationError, validation_error)
     setup_middleware(app)
     app.add_api_route('/docs', show_api_docs, methods=['GET'], include_in_schema=False)
+
+    # FastAPI adds the route of the OpenAPI description itself: it only reads (docs/bugfixes/token-scope-by-http-method.md)
+    for route in app.routes:
+        if getattr(route, 'path', None) == app.openapi_url:
+            route_kind.read(route.endpoint)
 
     logging.getLogger('uvicorn.access').addFilter(RedactToken())
     logging.getLogger('uvicorn.access').addFilter(SkipHealthCheck())

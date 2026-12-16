@@ -124,12 +124,12 @@ Hooks are stored with each deployment, so only new deployments are reported.
 
 ## Set the issue key
 
-* When creating the deployment (the body is the custom data, see [Web API](webapi.md#create-a-deployment)):
+* When creating the deployment, in its custom data (see [Web API](webapi.md#create-a-deployment)):
   ```
-  POST /api/start_workflow/simple_wf
-  {"jira": {"ticket": "ABC-1"}}
+  POST /api/v2/deployments
+  {"workflow": "simple_wf", "custom_data": {"jira": {"ticket": "ABC-1"}}}
   ```
-* Or in the web app: button `edit` next to `Custom data` on the deployment page.
+* Or in the web app: button `Edit custom data` on the deployment page.
 
 Custom data can also be edited while a stage is running.
 

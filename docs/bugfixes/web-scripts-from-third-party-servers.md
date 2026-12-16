@@ -17,7 +17,7 @@ Some pages load scripts and styles from other servers, although most of the file
 | Workflows | `run_prettify.js` of `google/code-prettify`, branch `master` (the project is archived) | `cdn.rawgit.com` (shut down in 2019, redirects to `cdn.jsdelivr.net`) | [workflows.html:72](../../webapp/templates/admin/workflows.html#L72) |
 | Deployment | `raphael.min.js` 2.3.0 over **`http://`**. Nothing uses it. | `cdnjs.cloudflare.com` | [show-deployment.html:153](../../webapp/templates/overview/show-deployment.html#L153) |
 | `/docs`, `/redoc` (logged-in users) | Swagger UI 5, ReDoc 2 (no exact version), fonts, favicon | `cdn.jsdelivr.net`, `fonts.googleapis.com`, `fastapi.tiangolo.com` | Defaults of FastAPI ([initial.py](../../webapp/routes/initial.py)), code review |
-| `base2.html` (not used) | AdminLTE 3.2 | `cdn.jsdelivr.net` | [base2.html:18](../../webapp/templates/base2.html#L18) |
+| `base2.html` (not used) | AdminLTE 3.2 | `cdn.jsdelivr.net` | `base2.html:18` |
 
 Effects:
 

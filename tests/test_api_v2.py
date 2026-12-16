@@ -90,6 +90,31 @@ def test_list_with_pages(server):
         assert_error(*call(boss, 'GET', f"/api/v2/deployments?{query}")[:2], 422, text)
 
 
+def test_list_with_search(server):
+    """Search of deployments (docs/features/mcp-server.md#search-of-deployments). The details: tests/test_mcp.py"""
+
+    boss = server.client('boss')
+    package = {'package': {'name': 'xyz-77-new-report'}, 'git': {'branch': 'main'}}
+    found = create(boss, custom_data=package)['general']['id']
+    hidden = create(boss, 'hidden_wf', custom_data=package)['general']['id']
+
+    status, data, _ = call(boss, 'GET', '/api/v2/deployments?search=XYZ-77%20report&limit=500')
+    assert status == 200, data
+    assert {found, hidden} <= {d['id'] for d in data['items']}
+    assert set(data['items'][0]) == {'id', 'project', 'version', 'workflow', 'status', 'commit', 'create_time', 'update_time'}
+
+    ids = [d['id'] for d in call(boss, 'GET', '/api/v2/deployments?search=xyz-77&project=seq&limit=500')[1]['items']]
+    assert found in ids and hidden not in ids
+    ids = [d['id'] for d in call(server.client('stranger'), 'GET', '/api/v2/deployments?search=xyz-77&limit=500')[1]['items']]
+    assert found in ids and hidden not in ids
+
+    # Names of fields are not searched
+    assert found not in [d['id'] for d in call(boss, 'GET', '/api/v2/deployments?search=package&limit=500')[1]['items']]
+
+    assert_error(*call(boss, 'GET', f"/api/v2/deployments?search={'x' * 201}")[:2], 422, '200 characters')
+
+
+
 def test_list_only_readable_workflows(server):
 
     boss = server.client('boss')
@@ -329,7 +354,11 @@ def test_tokens_with_name_scope_and_expiry(server):
     assert status == 200 and deployment_id in [d['meta_file_id'] for d in data]
     # Not the actions of a deployment
     assert_error(*call(reader, 'POST', f"/api/cancel_deployment/{deployment_id}")[:2], 403, "scope 'read'")
-    assert_error(*call(reader, 'POST', f"/api/get_meta_file_json/{deployment_id}/../../cancel_deployment/{deployment_id}")[:2], 403)
+    # A path with "..": no route matches, so nothing runs (404)
+    status, _, _ = call(reader, 'POST', f"/api/get_meta_file_json/{deployment_id}/../../cancel_deployment/{deployment_id}")
+    assert status in (403, 404)
+    status, data, _ = call(reader, 'POST', f"/api/get_meta_file_json/{deployment_id}")
+    assert status == 200 and data['general']['status'] != 'canceled'
 
     # A token can't create or delete tokens
     assert_error(*call(reader, 'GET', '/api/v2/tokens')[:2], 403, 'not with an API token')

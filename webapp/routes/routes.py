@@ -17,7 +17,7 @@ from modules.db import api_token_data, meta_file_data, meta_file_history_data, r
 from modules import notifications, retention, totp, web_settings
 from modules.application import deployments, object_details
 
-from web_modules import http_functions, server_sessions
+from web_modules import http_functions, route_kind, server_sessions
 from web_modules import admin_view, app_login, audit, deployment_view, health, template_filters, two_factor
 from web_modules.status_view import get_status_view
 from modules import permission_config
@@ -161,6 +161,7 @@ def deployment_list(request: Request, project: str):
 
 
 
+@route_kind.read
 def index(request: Request):
 
     session = request.state.session
@@ -170,6 +171,7 @@ def index(request: Request):
 
 
 
+@route_kind.read
 def list_objects(request: Request):
     """The page; the rows come page by page from /api/deploy_objects"""
 
@@ -180,6 +182,7 @@ def list_objects(request: Request):
 
 
 
+@route_kind.read
 def get_deploy_objects(request: Request, search: str='', filter: str='', sort: str='', order: str='desc', offset: int=0, limit: int=25):
     """One page of the object list: {total, rows}. `filter`: JSON {column: value} of the filters of the table"""
 
@@ -195,6 +198,7 @@ def get_deploy_objects(request: Request, search: str='', filter: str='', sort: s
 
 
 
+@route_kind.read
 def object_history(request: Request, project: str, prod_lib: str, name: str, type: str, attribute: str):
     """The deployments of an object, a part of the object list"""
 
@@ -206,6 +210,7 @@ def object_history(request: Request, project: str, prod_lib: str, name: str, typ
 
 
 
+@route_kind.read
 def deploy_object_lifecycle(request: Request, project: str, prod_lib: str, name: str, type: str, attribute: str):
     logging.debug(f"Get deploy object lifecycle for {project=}, {prod_lib=}, {name=}, {type=}, {attribute=}")
 
@@ -218,11 +223,13 @@ def deploy_object_lifecycle(request: Request, project: str, prod_lib: str, name:
 
 
 
+@route_kind.read
 def list_deployments(request: Request, project: str):
     return http_functions.get_json_response(get_readable_deployments(deploy_version.Deploy_Version.get_deployment_list(project)))
 
 
 
+@route_kind.read
 def select_project(request: Request, project: str):
     """The list of a project, without a redirect: the URL can be shared. `/` shows this project afterwards."""
 
@@ -238,6 +245,7 @@ def select_project(request: Request, project: str):
 
 
 
+@route_kind.read
 def show_log(request: Request, log: str, number_of_lines: int=100, level: str='all', q: str=''):
 
     permission_config.check_user_permission(permissions.PermissionAction.ADMIN)
@@ -262,6 +270,7 @@ def show_log(request: Request, log: str, number_of_lines: int=100, level: str='a
 
 
 
+@route_kind.read
 def download_log(request: Request, log: str):
     """The whole log file"""
 
@@ -295,6 +304,7 @@ def get_next_url(request: Request) -> str:
 
 
 
+@route_kind.read
 async def login(request: Request):
     session = request.state.session
     next_url = get_next_url(request)
@@ -310,6 +320,7 @@ async def login(request: Request):
 
 
 
+@route_kind.read
 def show_user(request: Request):
 
     session = request.state.session
@@ -322,6 +333,7 @@ def show_user(request: Request):
 
 
 
+@route_kind.write
 def generate_user_key(request: Request):
     # Only in the web app, not with a token (a stolen token can't replace itself), with a recent code (docs/bugfixes/api-token-outlives-user.md)
     two_factor.require_recent_code(request)
@@ -334,6 +346,7 @@ def generate_user_key(request: Request):
 
 
 
+@route_kind.write
 def drop_user_key(request: Request):
     two_factor.require_session(request)
     session = request.state.session
@@ -349,6 +362,7 @@ def drop_user_key(request: Request):
 # Two-factor authentication (docs/features/two-factor-authentication.md)
 #-----------------------------------------------------------------------------------------------
 
+@route_kind.write
 def mfa_setup(request: Request):
     """A new secret for the authenticator app. Active after it has been confirmed with a code (mfa_enable)."""
 
@@ -369,6 +383,7 @@ def mfa_setup(request: Request):
 
 
 
+@route_kind.write
 def mfa_enable(request: Request, data: dict = Body(...)):
     """Confirms the setup with a code of the app. Returns the recovery codes, once."""
 
@@ -396,6 +411,7 @@ def mfa_enable(request: Request, data: dict = Body(...)):
 
 
 
+@route_kind.write
 def mfa_disable(request: Request, data: dict = Body(...)):
 
     two_factor.require_session(request)
@@ -416,6 +432,7 @@ def mfa_disable(request: Request, data: dict = Body(...)):
 
 
 
+@route_kind.write
 def mfa_recovery_codes(request: Request):
     """New recovery codes; the old ones are no longer valid"""
 
@@ -434,6 +451,7 @@ def mfa_recovery_codes(request: Request):
 
 
 
+@route_kind.write
 def mfa_verify(request: Request, data: dict = Body(...)):
     """A code for actions which need a recent one (step-up)"""
 
@@ -448,6 +466,7 @@ def mfa_verify(request: Request, data: dict = Body(...)):
 
 
 
+@route_kind.write
 def mfa_reset(request: Request, user: str):
     """An admin removes the two-factor authentication of a user (e.g. a lost phone): the user sets it up again"""
 
@@ -463,6 +482,7 @@ def mfa_reset(request: Request, user: str):
 
 
 
+@route_kind.write
 def revoke_token(request: Request, user: str):
     """An admin deletes the API token of a user (docs/bugfixes/api-token-outlives-user.md)"""
 
@@ -478,6 +498,7 @@ def revoke_token(request: Request, user: str):
 
 
 
+@route_kind.read
 def healthz(request: Request):
     """Health check without login (docs/features/health-check.md). With a login or token: version and details."""
 
@@ -486,6 +507,7 @@ def healthz(request: Request):
 
 
 
+@route_kind.write
 def run_retention(request: Request):
     """Removes the old deployments now (docs/features/data-retention.md)"""
 
@@ -502,6 +524,7 @@ def run_retention(request: Request):
 
 
 
+@route_kind.write
 def send_test_notification(request: Request, channel: str, data: dict|None = Body(None)):
     """Sends a test message with a channel of etc/notifications.json now (docs/features/notifications.md)"""
 
@@ -523,6 +546,7 @@ def send_test_notification(request: Request, channel: str, data: dict|None = Bod
 
 
 
+@route_kind.write
 def unblock_login(request: Request, user: str):
     """Ends the block of a user after too many failed logins (docs/bugfixes/login-can-disable-ibm-i-profiles.md)"""
 
@@ -538,6 +562,7 @@ def unblock_login(request: Request, user: str):
 
 
 
+@route_kind.write
 def logout(request: Request):
     """POST ends the session. GET only shows the button: a link of another site must not log out."""
 
@@ -554,6 +579,7 @@ def logout(request: Request):
 
 
 
+@route_kind.read
 def show_workflows(request: Request):
 
     logging.debug('Call workflows')
@@ -568,6 +594,7 @@ def show_workflows(request: Request):
 
 
 
+@route_kind.read
 def show_settings(request: Request):
     """Administration, part System (docs/features/web-ui-admin-pages.md#settings)"""
 
@@ -579,6 +606,7 @@ def show_settings(request: Request):
 
 
 
+@route_kind.read
 def show_configuration(request: Request):
     """Administration, part Settings: the settings which are changed in the web app (docs/features/settings-in-web-app.md)"""
 
@@ -589,6 +617,7 @@ def show_configuration(request: Request):
 
 
 
+@route_kind.write
 def change_setting(request: Request, name: str, data: dict = Body(...)):
     """Stores a setting of the web app in etc/app.json (docs/features/settings-in-web-app.md)"""
 
@@ -605,6 +634,7 @@ def change_setting(request: Request, name: str, data: dict = Body(...)):
 
 
 
+@route_kind.write
 def reset_setting(request: Request, name: str):
     """The value of etc/settings.py or the default counts again (docs/features/settings-in-web-app.md)"""
 
@@ -618,6 +648,7 @@ def reset_setting(request: Request, name: str):
 
 
 
+@route_kind.read
 def show_security(request: Request):
     """Administration, part Security: API tokens, two-factor authentication, blocked logins (docs/features/web-ui-admin-pages.md#settings)"""
 
@@ -628,6 +659,7 @@ def show_security(request: Request):
 
 
 
+@route_kind.read
 def show_audit(request: Request):
     """Settings, audit: security events and actions on deployments (docs/features/audit-log.md)"""
 
@@ -637,6 +669,7 @@ def show_audit(request: Request):
 
 
 
+@route_kind.read
 def download_audit(request: Request):
     """The entries of the audit page as CSV"""
 
@@ -655,6 +688,7 @@ def download_audit(request: Request):
 
 
 
+@route_kind.read
 def show_processing(request: Request):
     """Settings, processing of stages: mode, processing service, jobs"""
 
@@ -665,6 +699,7 @@ def show_processing(request: Request):
 
 
 
+@route_kind.read
 def show_details(request: Request, project: str, version: int):
 
     meta: meta_file.Meta_File = deploy_version.Deploy_Version.get_deployment(project, version)
@@ -673,6 +708,7 @@ def show_details(request: Request, project: str, version: int):
 
 
 
+@route_kind.read
 def show_details_by_id(request: Request, meta_file_id: int):
     logging.debug(f'Show details of {meta_file_id=}')
 
@@ -695,6 +731,7 @@ def show_details_by_id(request: Request, meta_file_id: int):
 
 
 
+@route_kind.read
 def show_stage_steps(request: Request, meta_file_id: int, stage_id: int):
     """The panel of the steps of a stage, a part of the deployment page"""
 
@@ -705,6 +742,7 @@ def show_stage_steps(request: Request, meta_file_id: int, stage_id: int):
 
 
 
+@route_kind.write
 def run_stage(request: Request, meta_file_id: int, stage_id: int, option: str, data: dict|None = Body(None)):
     """
     Runs a stage in the background.
@@ -720,11 +758,13 @@ def run_stage(request: Request, meta_file_id: int, stage_id: int, option: str, d
 
 
 
+@route_kind.read
 def get_meta_file_json(request: Request, meta_file_id: int):
     return http_functions.get_json_response(deployments.get_deployment(meta_file_id).get_all_data_as_dict())
 
 
 
+@route_kind.read
 def get_activity_log(request: Request, id: int):
 
     logging.debug(f"Get logs from: {id=}")
@@ -740,6 +780,7 @@ def get_activity_log(request: Request, id: int):
 
 
 
+@route_kind.read
 def get_action_log(request: Request, id: int):
 
     logging.debug(f"Get logs from: {id=}")
@@ -755,17 +796,20 @@ def get_action_log(request: Request, id: int):
 
 
 
+@route_kind.read
 def show_processing_history(request: Request, meta_file_id: int):
     return http_functions.get_json_response(deployments.get_history(meta_file_id))
 
 
 
+@route_kind.write
 def cancel_deployment(request: Request, meta_file_id: int):
     deployments.cancel_deployment(meta_file_id)
     return http_functions.get_json_response({'status': 'success'})
 
 
 
+@route_kind.write
 def cancel_job(request: Request, job_id: int):
     """Removes a stage run from the queue of the processing service, as long as it has not been started."""
     deployments.cancel_job(job_id)
@@ -773,6 +817,7 @@ def cancel_job(request: Request, job_id: int):
 
 
 
+@route_kind.write
 def set_processing_mode(request: Request, mode: str):
     """Changes the processing mode for the next stages, without a restart (stored in etc/app.json)"""
 
@@ -787,6 +832,7 @@ def set_processing_mode(request: Request, mode: str):
 
 
 
+@route_kind.write
 def control_processing_service(request: Request, action: str):
     """Starts, stops or restarts the processing service. Running jobs are not affected."""
 
@@ -800,6 +846,7 @@ def control_processing_service(request: Request, action: str):
 
 
 
+@route_kind.write
 def set_service_auto_start(request: Request, enabled: bool):
     """Turns the auto start of the processing service on or off (stored in etc/app.json)"""
 
@@ -814,6 +861,7 @@ def set_service_auto_start(request: Request, enabled: bool):
 
 
 
+@route_kind.write
 def edit_custom_data(request: Request, meta_file_id: int, data: dict = Body(...)):
     """
     Changes the editable fields of the custom data of a deployment.
@@ -826,6 +874,7 @@ def edit_custom_data(request: Request, meta_file_id: int, data: dict = Body(...)
 
 
 
+@route_kind.write
 def approve_stage(request: Request, meta_file_id: int, stage_id: int):
     """Four-eyes check: a second person approves a stage before it can run (docs/features/four-eyes-check.md)"""
 
@@ -834,12 +883,14 @@ def approve_stage(request: Request, meta_file_id: int, stage_id: int):
 
 
 
+@route_kind.write
 def reset_stage_status(request: Request, meta_file_id: int, stage_id: int):
     deployments.reset_stage(meta_file_id, stage_id, 'hanging')
     return http_functions.get_json_response({'status': 'success'})
 
 
 
+@route_kind.write
 def reset_last_finished_stage(request: Request, meta_file_id: int, stage_id: int):
     """Sets the stage which has been finished last back to 'ready', so it can be run again.
     Only possible as long as the deployment is not finished and no stage is in process.
@@ -849,12 +900,14 @@ def reset_last_finished_stage(request: Request, meta_file_id: int, stage_id: int
 
 
 
+@route_kind.write
 def reset_deployment_status(request: Request, meta_file_id: int):
     deployments.reset_deployment(meta_file_id)
     return http_functions.get_json_response({'status': 'success'})
 
 
 
+@route_kind.write
 def create_deployment(request: Request, wf_name: str, commit: str|None=None, obj_list: str|None=None):
     """
     Creates a new deployment for a given workflow, commit, and the name of the list of objects.
@@ -874,6 +927,7 @@ def create_deployment_with_custom_data(wf_name: str, custom_data: dict, compiles
 
 
 
+@route_kind.write
 def start_workflow(request: Request, wf_name: str):
     """
     Starts a workflow. The query parameters are its custom data.
@@ -884,6 +938,7 @@ def start_workflow(request: Request, wf_name: str):
 
 
 
+@route_kind.write
 def start_workflow_post(request: Request, wf_name: str, custom_data: dict = Body(default={})):
     """
     Starts a workflow. The body is its custom data, except `compiles`: the compile list (e.g. of an OBI build list), stored separately.
@@ -896,12 +951,14 @@ def start_workflow_post(request: Request, wf_name: str, custom_data: dict = Body
 
 
 
+@route_kind.write
 def set_check_error(request: Request, meta_file_id: int, stage_id: int, action_id: int, checked: bool):
     deployments.set_check_error(meta_file_id, stage_id, action_id, checked)
     return http_functions.get_json_response({})
 
 
 
+@route_kind.write
 def set_source_ready_4_deployment(request: Request, meta_file_id: int, data: dict = Body(...)):
     """Includes or excludes one object of a deployment. Body: {"lib": ..., "name": ..., "type": ..., "checked": true|false}"""
 
@@ -916,6 +973,7 @@ def set_source_ready_4_deployment(request: Request, meta_file_id: int, data: dic
 
 
 
+@route_kind.write
 def set_objects_ready(request: Request, meta_file_id: int, data: dict = Body(...)):
     """Includes or excludes several objects of a deployment in one request.
 
@@ -966,6 +1024,7 @@ def get_objects_table(mf: meta_file.Meta_File) -> dict:
 
 
 
+@route_kind.read
 def get_deployment_objects(request: Request, meta_file_id: int):
     """The rows of the objects table of the deployment page"""
 
@@ -976,6 +1035,7 @@ def get_deployment_objects(request: Request, meta_file_id: int):
 
 
 
+@route_kind.read
 def get_stage_steps_html(request: Request, meta_file_id: int, stage_id: int):
     """Deprecated, until the next major version: GET /show_details/{meta_file_id}/stage/{stage_id} returns the same part of the page"""
 
@@ -1026,6 +1086,7 @@ def is_watch_allowed(user: str|None, session_id: str|None, meta_file_id: int) ->
 
 
 
+@route_kind.read
 async def watch_state(request: Request, meta_file_id: int):
     """Pushes hashes of the deployment state to the web app over SSE, so it knows when to refresh.
 
@@ -1086,6 +1147,7 @@ async def watch_state(request: Request, meta_file_id: int):
 
 
 
+@route_kind.read
 def get_workflows(request: Request):
     return http_functions.get_json_response(get_readable_workflows())
 
@@ -1108,12 +1170,14 @@ def get_project_counts() -> dict:
 
 
 
+@route_kind.read
 def get_projects(request: Request):
     return http_functions.get_json_response(get_project_counts())
 
 
 
 
+@route_kind.read
 def show_permissions(request: Request):
     """The permissions page (docs/features/web-ui-permissions-page.md)"""
 
@@ -1124,6 +1188,7 @@ def show_permissions(request: Request):
 
 
 
+@route_kind.read
 def get_permissions(request: Request):
     """Users, roles, their permissions and the version of the permissions, for a change with `version`"""
 
@@ -1133,6 +1198,7 @@ def get_permissions(request: Request):
 
 
 
+@route_kind.write
 def add_permission(request: Request, data: dict = Body(...)):
     """Adds a user or a role. With `version`: only if the permissions haven't changed since (409 otherwise)."""
 
@@ -1174,6 +1240,7 @@ def add_permission(request: Request, data: dict = Body(...)):
 
 
 
+@route_kind.write
 def save_permissions(request: Request, data: dict = Body(...)):
     """
     Changes users and roles. Users and roles which are not sent stay unchanged; deleted only with `deleted_users` / `deleted_roles`.

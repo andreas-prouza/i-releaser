@@ -8,11 +8,12 @@
   * [Stages and steps](#stages-and-steps)
   * [API tokens](#api-tokens)
   * [Other endpoints](#other-endpoints)
-  * [Processing service](#processing-service), [notifications](#notifications), [health check](#health-check), [users and permissions](#users-and-permissions)
+  * [Processing service](#processing-service), [settings and data retention](#settings-and-data-retention), [notifications](#notifications), [health check](#health-check), [MCP server](#mcp-server), [users and permissions](#users-and-permissions)
 * [Details](#details)
 * [Appendix: Web API v1 (deprecated)](#appendix-web-api-v1-deprecated)
 
 All actions of the web app are available as HTTP endpoints. They use the same [permissions](permissions.md) as the web app.
+AI agents (Claude Code, VS Code) read i-Releaser with the [MCP server](mcp.md) (`/mcp`), with the same API tokens.
 The **Web API v2** (`/api/v2/...`) is the API for other applications ([feature](features/api-v2.md)). `/docs` shows its OpenAPI description (`/openapi.json`); try it there after the login.
 The **Web API v1** (`/api/run_stage/...`, ...) still works the same, but its answers have the header `Deprecation: true`: it's removed in the next major version. See the [appendix](#appendix-web-api-v1-deprecated) for the old paths and the new ones.
 
@@ -32,12 +33,12 @@ Two ways:
   ```
 
   The request runs with the permissions of the user who owns the token. A user can have several tokens (one per client), each with a name, a scope and an expiry, see [API tokens](permissions.md#api-tokens):
-  * Scope `write`: all actions the user may do. Scope `read`: only `GET` requests (`403` for others, also of v1). Except the two reads of v1 which are sent with `POST`: `get_meta_file_json` and `list_deployments` (the OBI extension reads a deployment with `POST`).
+  * Scope `write`: all actions the user may do. Scope `read`: only endpoints which read (`403` for the others, also of v1), whatever the HTTP method: each route of the web app declares whether it reads or writes. E.g. the reads of v1 which are sent with `POST` (`get_meta_file_json`, `list_deployments`, the OBI extension reads a deployment with `POST`) are allowed; `GET /api/cancel_deployment/{id}` is not. `POST /mcp`: the [MCP server](mcp.md) decides per tool what the scope allows.
   * An expired token: `401` with the message `Your API token has expired ...`.
   * The query parameter `?auth-token=...` still works, but it's deprecated: URLs end up in the logs of proxies.
 
 * **Session** (the web app): log in with a form post of `user`, `password` and, with [two-factor authentication](permissions.md#two-factor-authentication), `code` to `/login` (only there). The session cookie `session_id` is valid for one hour after the last request.
-  Requests with a session have to come from the web app itself: requests which change data need an `Origin` (or `Referer`) header of the own host.
+  Requests with a session have to come from the web app itself: endpoints which change data need an `Origin` (or `Referer`) header of the own host, also with `GET` (`403` without), and so do all requests with another method than `GET`, `HEAD`, `OPTIONS`.
 
 Use HTTPS.
 
@@ -70,7 +71,7 @@ All errors have the same format (v1 and v2, also for unknown paths and wrong met
 | 401 | Not logged in, or invalid token |
 | 403 | Missing permission, a token with the scope `read` for a change, or a request with a session from another origin. With `"step_up": true`: the action needs a recent code of the two-factor authentication (`POST /api/mfa/verify`, then send the request again) |
 | 404 | Deployment, stage, step, job or path not found |
-| 405 | Wrong method (e.g. `GET` of an action) |
+| 405 | Wrong method (e.g. `GET` of `/api/generate_user_key`) |
 | 409 | Not possible in the current status, e.g. the stage isn't ready or the commit is already used |
 | 422 | Invalid input |
 | 502 | Another server refused or didn't answer (e.g. the mail server of a test message) |
@@ -113,7 +114,7 @@ Lists only contain what the user may read.
 |---|---|---|---|
 | `GET` | `/api/v2/projects` | `read` | Projects with the number of their deployments per status: `{"items": [{"name": "erp", "deployments": {"finished": 40, "ready": 1}}]}` |
 | `GET` | `/api/v2/workflows` | `read` | Workflow definitions |
-| `GET` | `/api/v2/deployments?project=&status=&limit=&cursor=` | `read` | Deployments, newest first, page by page: `id`, `project`, `version`, `workflow`, `status`, `commit`, `create_time`, `update_time` |
+| `GET` | `/api/v2/deployments?project=&status=&search=&limit=&cursor=` | `read` | Deployments, newest first, page by page: `id`, `project`, `version`, `workflow`, `status`, `commit`, `create_time`, `update_time`. `search`: all words (any case, also parts of words) in project, version, workflow, commit or a value of the custom data, e.g. a ticket or a build package ([details](mcp.md#find-a-deployment-by-ticket)); at most 200 characters and 10 words |
 | `POST` | `/api/v2/deployments` | `start workflow` | Create a deployment. [Details](#create-a-deployment) |
 | `GET` | `/api/v2/deployments/{id}` | `read` | The complete deployment: general data, stages with their steps, objects, history, custom data |
 | `POST` | `/api/v2/deployments/{id}/cancel` | `cancel workflow` | Set the deployment to `canceled` and remove its stages from the queue of the processing service. A finished deployment: `409`. Answer: the deployment |
@@ -170,6 +171,14 @@ Not part of v2 (yet): they keep their paths and aren't deprecated.
 | `POST` | `/api/processing_service/{action}` | `admin` | `start`, `stop` or `restart` the processing service: `{"output": "...", "service_running": true}` |
 | `POST` | `/api/set_service_auto_start/{enabled}` | `admin` | `true` or `false`: [start the processing service automatically](processing-service.md#start-automatically): `{"auto_start": true, "auto_start_paused": false}` |
 
+### Settings and data retention
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| `POST` | `/api/settings/{name}` | `admin` | `{"value": 730}`: change a setting of the page `Administration` → `Settings`, stored in `etc/app.json` ([settings in the web app](features/settings-in-web-app.md)). Answer: `{"name", "value"}`. Step-up |
+| `DELETE` | `/api/settings/{name}` | `admin` | The value of `etc/settings.py` (or the default) counts again. Answer: `{"name", "value"}`. Step-up |
+| `POST` | `/api/retention/run` | `admin` | Remove the old deployments now, not only once a day ([data retention](features/data-retention.md)): `{"removed": ["erp 12", ...], "archived": [...], "errors": [...]}`. `409` if `C_RETENTION_DAYS` is 0. Step-up |
+
 ### Notifications
 
 | Method | Path | Permission | Description |
@@ -181,6 +190,12 @@ Not part of v2 (yet): they keep their paths and aren't deprecated.
 | Method | Path | Permission | Description |
 |---|---|---|---|
 | `GET` | `/healthz` | none | `200 {"status": "ok", "checks": {"database": "ok", "processing_service": "ok", "disk_space": "ok"}}`, `503` with `"status": "error"` if a check fails. With a login or a token also `version` and `details` (the reasons) |
+
+### MCP server
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| `POST` | `/mcp` | API token (scope `read` or `write`), not with a session | JSON-RPC 2.0 of the Model Context Protocol for AI agents, with reading tools only. `404` unless `C_MCP_ENABLED = True`. See [MCP server](mcp.md) |
 
 ### Users and permissions
 
@@ -279,7 +294,7 @@ Calls the hook `custom_data_changed`. An approval of the [four-eyes check](permi
 ## Appendix: Web API v1 (deprecated)
 
 The paths before v2. They work as before, use the same checks (the same functions, `modules/application/`), and answer with the header `Deprecation: true`. They are removed in the next major version: change your clients to v2.
-Actions which change data are shown with `POST`. With an API token they also work with `GET`, but that's deprecated too.
+Actions which change data are shown with `POST`. With an API token of the scope `write` they also work with `GET`, but that's deprecated too.
 
 | v1 | v2 |
 |---|---|

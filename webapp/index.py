@@ -26,7 +26,7 @@ from fastapi.routing import APIRoute
 logging.debug(f"{sys.path=}")
 
 # Custom modules
-from routes import api_v2, routes, initial
+from routes import api_v2, mcp, routes, initial
 from web_modules import admin_view
 from modules import settings_check
 from modules.db import audit_data, notification_data
@@ -34,7 +34,7 @@ from modules import notifications, retention, web_settings
 from etc import constants
 from modules import processing_settings
 from modules.db import app_info_data, app_sqlite
-from web_modules import app_login, server_sessions
+from web_modules import app_login, route_kind, server_sessions
 
 # Seconds between two deletions of expired sessions
 SESSION_CLEANUP_INTERVAL_SECONDS = 3600
@@ -262,6 +262,10 @@ app.add_api_route('/api/permissions', routes.get_permissions, methods=['GET'])
 
 app.include_router(api_v2.router)
 
+########### MCP server for AI agents (docs/features/mcp-server.md)
+
+app.add_api_route(mcp.MCP_PATH, mcp.handle, methods=['POST'], include_in_schema=False)
+
 
 
 
@@ -302,6 +306,9 @@ def load_custom_routes() -> None:
         conflicts = sorted(added & core_routes)
         if conflicts:
             raise RuntimeError(f"Custom route file {module_name}.py uses paths of the web app: {', '.join(f'{m} {p}' for p, m in conflicts)}. Rename them.")
+
+        # Whether they read or write (docs/bugfixes/token-scope-by-http-method.md): without a declaration their method decides, with a warning
+        route_kind.add_custom_routes(app.routes[before:], module_name)
 
         logging.info(f"Successfully loaded custom route: {module_name}")
 

@@ -19,6 +19,7 @@ Priorities: **P0** fix first (exploitable or data loss) · **P1** high · **P2**
 | P0 | [API token is stored in the custom data and logged](api-token-stored-in-custom-data.md) | security | reproduced | finished |
 | P0 | [Parallel stages overwrite each other's progress](parallel-stages-lost-update.md) | bug | reproduced | finished |
 | P0 | [Example deployment restores DB deployment tables over the new table](db-deployment-table-restored-over-new-table.md) | bug (data loss) | code review | ready |
+| P0 | [Read or write is decided by the HTTP method (token scope, CSRF)](token-scope-by-http-method.md) | security | reproduced | finished |
 | P1 | [Running a finished stage again blocks the deployment and the project](rerun-finished-stage-blocks-project.md) | bug | reproduced | finished |
 | P1 | [Database updates depend on a config value and can make the start fail](db-migrations-rerun-on-every-start.md) | bug | reproduced | finished |
 | P1 | [CORS allows any origin with credentials](cors-allows-any-origin.md) | security | reproduced | finished |

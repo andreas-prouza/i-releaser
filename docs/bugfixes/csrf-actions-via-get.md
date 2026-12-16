@@ -1,6 +1,7 @@
 # Actions can be triggered by a link (CSRF)
 
 - **Status:** finished
+- **Changed:** 2026-12-16: `GET` of an action with a session gets `403` without the own origin, and works with it, instead of `405` ([token-scope-by-http-method.md](token-scope-by-http-method.md))
 - **Type:** security
 - **Priority:** P1
 - **Found:** 2026-10-23, reproduced on a copy of the web app

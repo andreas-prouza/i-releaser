@@ -279,9 +279,11 @@ ACTIONS = [
 ]
 
 
+# A write route with GET and a session: only from the own origin (docs/bugfixes/token-scope-by-http-method.md)
 @pytest.mark.parametrize('path', ACTIONS)
 def test_no_action_with_get_and_session(server, path):
-    assert server.client('boss').get(path)[0] == 405
+    assert server.client('boss').get(path)[0] == 403
+    assert server.client('boss').get(path, headers={'Origin': 'https://evil.example'})[0] == 403
 
 
 
@@ -290,8 +292,22 @@ def test_get_with_a_session_changes_nothing(server):
     boss = server.client('boss')
     deployment = boss.create_deployment('hidden_wf')
 
-    assert boss.get(f"/api/cancel_deployment/{deployment}")[0] == 405
+    assert boss.get(f"/api/cancel_deployment/{deployment}")[0] == 403
+    assert boss.get(f"/api/cancel_deployment/{deployment}", headers={'Referer': 'https://evil.example/'})[0] == 403
     assert boss.get_deployment(deployment)['general']['status'] == 'ready'
+
+
+
+def test_get_action_with_a_session_from_the_own_origin(server):
+
+    boss = server.client('boss')
+    deployment = boss.create_deployment('hidden_wf')
+
+    status, headers, text = boss.get(f"/api/cancel_deployment/{deployment}", headers={'Origin': boss.origin})
+
+    assert status == 200, text
+    assert headers.get('deprecation') == 'true'
+    assert boss.get_deployment(deployment)['general']['status'] == 'canceled'
 
 
 
@@ -449,7 +465,7 @@ def test_host_header_does_not_allow_actions_with_get(server, host):
     boss = server.client('boss')
     deployment = boss.create_deployment('hidden_wf')
 
-    assert boss.get(f"/api/cancel_deployment/{deployment}", headers={'Host': host})[0] == 405
+    assert boss.get(f"/api/cancel_deployment/{deployment}", headers={'Host': host})[0] == 403
     assert boss.get_deployment(deployment)['general']['status'] == 'ready'
 
 

@@ -21,6 +21,14 @@
         <ul class="mb-0">{% for name, error in general.custom_route_errors %}<li><code>{{ name }}.py</code>: {{ error }}</li>{% endfor %}</ul>
     </div>
     {%- endif %}
+    {%- if general.custom_routes_undeclared %}
+    <div class="alert alert-warning" role="alert" data-custom-routes-undeclared>
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Custom routes which don't declare whether they read or write: their HTTP method decides for now
+        (<code>GET</code> reads). Add <code>@route_kind.read</code> or <code>@route_kind.write</code> to their functions: with the next major version they count as writing
+        (<code>docs/scripts.md</code>).
+        <ul class="mb-0">{% for route in general.custom_routes_undeclared %}<li><code>{{ route }}</code></li>{% endfor %}</ul>
+    </div>
+    {%- endif %}
     <section class="ir-card ir-section" aria-labelledby="installation-title">
         <div class="ir-section-head"><h2 id="installation-title">Installation</h2></div>
         {{ kv_list(general.details, mono=['Installation', 'Workflows', 'Permissions', 'Deployments']) }}

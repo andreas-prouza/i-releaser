@@ -42,7 +42,7 @@ EDITABLE: dict[str, Setting] = {s.name: s for s in [
 # Shown read only on the tab Security (docs/features/settings-in-web-app.md, decisions)
 # C_EXTERNAL_URL: also the origin which the check against requests of other sites (CSRF) accepts
 SECURITY = ['C_EXTERNAL_URL', 'C_2FA_POLICY', 'C_2FA_STEP_UP_MINUTES', 'C_2FA_MAX_FAILURES', 'C_LOGIN_MAX_FAILURES', 'C_LOGIN_CLIENT_MAX_FAILURES',
-            'C_LOGIN_BLOCK_MINUTES', 'C_LOGIN_TIMEOUT_SECONDS', 'C_LOGIN_MAX_PARALLEL', 'C_TOKEN_MAX_DAYS', 'C_WATCH_SESSION_CHECK_SECONDS',
+            'C_LOGIN_BLOCK_MINUTES', 'C_LOGIN_TIMEOUT_SECONDS', 'C_LOGIN_MAX_PARALLEL', 'C_TOKEN_MAX_DAYS', 'C_MCP_ENABLED', 'C_WATCH_SESSION_CHECK_SECONDS',
             'C_AUDIT_RETENTION_DAYS', 'C_AUDIT_FILE', 'C_CSP_REPORT_ONLY']
 
 SOURCE_WEB_APP = processing_settings.SOURCE_WEB_APP

@@ -78,6 +78,7 @@ CHECKS: dict[str, Callable] = {
   'C_LOGIN_MAX_PARALLEL': _int(1),
   'C_EXTERNAL_URL': _url,
   'C_TOKEN_MAX_DAYS': _int(0),
+  'C_MCP_ENABLED': _bool,
   'C_WATCH_SESSION_CHECK_SECONDS': _number(0, above=True),
   'C_HEALTH_MIN_FREE_MB': _int(0),
   'C_AUDIT_RETENTION_DAYS': _int(0),

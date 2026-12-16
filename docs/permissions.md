@@ -1,9 +1,12 @@
 # Permissions
 
 * [Login](#login)
+* [Two-factor authentication](#two-factor-authentication)
 * [Users and roles](#users-and-roles)
 * [Permissions](#permissions-1)
 * [Configuration file](#configuration-file)
+* [Four-eyes check](#four-eyes-check)
+* [Audit log](#audit-log)
 * [API tokens](#api-tokens)
 
 
@@ -153,11 +156,13 @@ A request with a token acts with the permissions of that user. See [Web API](web
 
 * A user can have several tokens (at most 20), one per client: e.g. `OBI extension` and `Nightly pipeline`. Deleting one doesn't stop the others.
 * Each token has a **name** (unique per user), a **scope** and an **expiry**:
-  * Scope `write`: everything the user may do. Scope `read`: only reading requests, e.g. for a dashboard, a monitor or the OBI extension when it only shows deployments (`GET`, and the reads of the Web API v1 with `POST`: `get_meta_file_json`, `list_deployments`).
+  * Scope `write`: everything the user may do. Scope `read`: only endpoints which read, e.g. for a dashboard, a monitor or the OBI extension when it only shows deployments. Each route declares whether it reads or writes, not its HTTP method: the reads of the Web API v1 with `POST` (`get_meta_file_json`, `list_deployments`) are allowed, the actions of v1 with `GET` are not (see [custom routes](scripts.md#read-or-write)).
   * Expires after the days given at its creation, at most `C_TOKEN_MAX_DAYS` (365, `0`: never).
 * Tokens are only created in the web app (not with a token), with a recent code of the [two-factor authentication](#two-factor-authentication).
 * A token is shown only once, with a button to copy it. i-Releaser only stores its hash (table `api_tokens` of `var/app.sqlite`). New tokens start with `irt_`, so you recognize them in logs and secret scanners.
 * The user page shows when each token was created, used last and when it expires. Tokens of older versions expire `C_TOKEN_MAX_DAYS` after their first use with this version; tokens of the format before 2026-10 show a warning and won't be accepted by the next major version.
 * Delete a token on the user page when it's not needed anymore. Admins can revoke the tokens of any user (`Administration` → `Security` → `API tokens`).
+* AI agents use a token for the [MCP server](mcp.md) (`/mcp`, with `C_MCP_ENABLED = True`). Give each agent its own token with the scope `read`: the MCP server only reads,
+  and the token can't change anything with the Web API either. The MCP server decides per tool what a scope allows; with a session of the web app it isn't available.
 * Removing a user deletes the tokens and the two-factor authentication of the user.
 * Tokens of versions before 2026-11 (`webapp/etc/keys.json`, one per user) are taken over into the database at the start of the web app, with the name `API token` and the scope `write`; the file is renamed to `keys.json.migrated`.

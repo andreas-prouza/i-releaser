@@ -1,6 +1,6 @@
 # Client IP handling behind a reverse proxy
 
-- **Status:** draft
+- **Status:** ready (open questions answered 2026-12-16, see [decisions](#decisions-2026-12-16))
 - **Type:** security / improvement
 - **Priority:** P2
 - **Found:** 2026-11-26, code review
@@ -20,7 +20,7 @@ However, both login rate limiting ([login](../../webapp/web_modules/app_login.py
 ## Requirements
 
 1. New setting `C_TRUSTED_PROXIES` in `etc/constants.py` (default `[]`, overridable in `etc/settings.py`; shown read-only on the Security settings tab, not editable in the web app).
-2. When `request.client.host` is in `C_TRUSTED_PROXIES`, resolve the client IP from `X-Forwarded-For` (rightmost non-trusted hop) and use it consistently for login rate limiting and audit logging.
+2. When `request.client.host` is in `C_TRUSTED_PROXIES`, resolve the client IP from `X-Forwarded-For` (rightmost non-trusted hop) and use it consistently for login rate limiting and audit logging. One helper `get_client_ip(request)` does it; `C_TRUSTED_PROXIES` takes addresses and ranges (`127.0.0.1`, `10.0.0.0/8`, stdlib `ipaddress`).
 3. When `C_TRUSTED_PROXIES` is empty or `request.client.host` is not trusted, ignore `X-Forwarded-For` completely so clients cannot spoof their IP.
 4. Update [installation.md](../installation.md#reverse-proxy) and [technik.md](../technik.md) with the required reverse proxy configuration (`X-Forwarded-For` overwrite, not append from untrusted clients).
 
@@ -39,7 +39,15 @@ However, both login rate limiting ([login](../../webapp/web_modules/app_login.py
 * Supporting `Forwarded` (RFC 7239) unless required.
 
 
+## Decisions (2026-12-16)
+
+* **An own helper `get_client_ip(request)`**, not uvicorn's `ProxyHeadersMiddleware`: one place, tested with the test web server, and configured with the settings of i-Releaser instead of `gunicorn.conf.py`.
+* **`C_TRUSTED_PROXIES` takes addresses and CIDR ranges** (stdlib `ipaddress`, no new package).
+
+
 ## Open questions
+
+All answered 2026-12-16, see [decisions](#decisions-2026-12-16).
 
 * Should CIDR ranges (e.g. `10.0.0.0/8` via stdlib `ipaddress`) be supported in `C_TRUSTED_PROXIES`, or only exact IP addresses?
 * Should this be solved with a helper function (`get_client_ip(request)`) or via uvicorn's `ProxyHeadersMiddleware` / `--forwarded-allow-ips` in `gunicorn.conf.py`?

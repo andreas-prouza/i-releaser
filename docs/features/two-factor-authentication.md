@@ -35,7 +35,7 @@
    1. user is listed in `user_permissions.json`, user and client are not blocked;
    2. if the user has 2FA: the **code is checked first, locally**. A wrong code ends the login: the IBM i sign-on isn't tried, so it doesn't count for `QMAXSIGN`;
    3. password with the ODBC connect ([in a thread, with timeout](../bugfixes/blocking-login-in-middleware.md)).
-3. The form has the fields user, password and code (the code field is shown after the first step for users with 2FA, or always, see [open questions](#open-questions)). The error message is the same for every failure.
+3. The form has the fields user, password and code (the code field is shown after the first step for users with 2FA, or always, see [open questions](#open-questions-answered-2026-11-23-the-proposals)). The error message is the same for every failure.
 4. A wrong code counts as failed login (same lockout as a wrong password, but not for the IBM i counter).
 
 ### TOTP

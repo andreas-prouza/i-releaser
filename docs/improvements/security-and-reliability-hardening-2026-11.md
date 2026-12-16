@@ -1,6 +1,6 @@
 # Security and reliability hardening (review 2026-11)
 
-- **Status:** draft
+- **Status:** ready (open questions answered 2026-12-16, see [decisions](#decisions-2026-12-16); the defects were checked again in the code that day)
 - **Type:** security / bug
 - **Priority:** P2 (items 1–4) / P3 (items 5–9)
 - **Found:** 2026-11-26, code review
@@ -26,9 +26,9 @@
 1. Item 1: `_active_logins` (or a `threading.Semaphore(C_LOGIN_MAX_PARALLEL)`) is released only when the `sign_on` worker finishes, not when `asyncio.wait_for` times out.
 2. Item 2: `PermissionKonfig` protects reloads and reads with a `threading.RLock` (matching `notifications._Config` and `jira_client._Cache`), swapping state atomically after conversion succeeds.
 3. Item 3: `download_audit` neutralizes CSV cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` (e.g. by prefixing `'`).
-4. Item 4: `SESSION_DIR` and the log directory are resolved relative to the web app / repository base directory (or configured via `constants`), independent of `os.getcwd()`.
+4. Item 4: the sessions move to `var/sessions/` (with the other runtime data), and the log directory is resolved relative to the repository, both independent of `os.getcwd()`. Existing sessions in `webapp/sessions/` are not moved: users log in once again after the update (`CHANGELOG.md`, "Before you update"). Update [concepts.md](../concepts.md#where-the-data-is-stored) and [installation.md](../installation.md#backup).
 5. Item 5: `is_user_allowed_to_login` runs via `run_in_threadpool` in `app_login.login`.
-6. Item 6: `_USER_INPUT` in `placeholders.py` covers `meta_file[deploy_objects]` for QSYS validation; `$(...)` nesting limitation is either handled or documented in [workflow.md](../workflow.md).
+6. Item 6: in a QSYS command, **every** placeholder value has to pass the safe character set (`_SAFE_QSYS_VALUE`), not only the values of `_USER_INPUT`: deny by default, so `meta_file[deploy_objects]` and any later placeholder are covered. The `$(...)` nesting limitation is either handled or documented in [workflow.md](../workflow.md#placeholders).
 7. Item 7: Remove the duplicate `general` conversion loop in `convert_permissions`.
 8. Item 8: Compare `netloc` and `host` case-insensitively in `is_same_origin`.
 9. Item 9: Pass `secure=is_cookie_secure()` to `delete_cookie`; sanitize/quote `filename` in `download_log`.
@@ -40,7 +40,7 @@
 - [ ] Test for item 2: concurrent threads reading permissions while another reloads/writes `user_permissions.json` never see partial state or raise `RuntimeError`/`KeyError`.
 - [ ] Test for item 3: audit entries starting with `=`, `+`, `-`, `@` are neutralized in `/settings/audit.csv`.
 - [ ] Test for item 4: `server_sessions` resolves the same session directory regardless of `cwd`.
-- [ ] Test for item 6: QSYS placeholders referencing `meta_file[deploy_objects]` reject unsafe characters.
+- [ ] Test for item 6: QSYS placeholders referencing `meta_file[deploy_objects]` reject unsafe characters; the internal values (project, version, libraries, `meta_dir`) still pass.
 - [ ] Test for item 8: `is_same_origin` accepts `Host: Example.COM` with `Origin: https://example.com`.
 - [ ] Test for item 9: logout `Set-Cookie` includes `Secure` when `C_COOKIE_SECURE = True`.
 
@@ -51,7 +51,15 @@
 * Full bash AST parsing in `placeholders.py`.
 
 
+## Decisions (2026-12-16)
+
+* **Item 4: `var/sessions/`**, with the other runtime data: one directory to back up and protect. Users log in once again after the update.
+* **Item 6: all placeholders** of a QSYS command are checked (deny by default), not only an extended list.
+
+
 ## Open questions
+
+All answered 2026-12-16, see [decisions](#decisions-2026-12-16).
 
 * Item 4: Should `SESSION_DIR` live under `var/sessions` (with all other runtime data) or stay in `webapp/sessions`?
 * Item 6: Should QSYS placeholder validation apply to all placeholders by default (allowlisting only known safe internal values), or only extend `_USER_INPUT` to `meta_file[deploy_objects]`?

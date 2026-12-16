@@ -190,8 +190,10 @@ A custom route:
 # webapp/custom/routes/hello.py
 from fastapi import Request
 from index import app
+from web_modules import route_kind
 
 
+@route_kind.read
 async def hello(request: Request, name: str):
     return {"message": f"Hello {name}"}
 
@@ -201,6 +203,20 @@ app.add_api_route('/custom/hello/{name}', hello, methods=['GET'])
 
 Custom routes need a login like all other routes, but they don't check [permissions](permissions.md) by themselves.
 Use `permission_config.check_user_permission(...)` like the routes in `webapp/routes/routes.py`.
+
+#### Read or write
+
+Each route declares whether it reads or writes, with a decorator on its function, whatever its HTTP method:
+
+* `@route_kind.read`: the route changes no data (a page, a list, a report), also when it is called with `POST`.
+* `@route_kind.write`: the route changes something (starts a workflow, writes a file, calls a program), also when it is called with `GET`.
+
+The web app decides by it:
+
+* An [API token](permissions.md#api-tokens) with the scope `read` may only call `read` routes (`403` for the others).
+* With a login session, a `write` route needs the `Origin` or `Referer` header of the own host, also with `GET`: a link on another web site can't call it (CSRF). The pages of the web app send it with `fetch` and forms. Requests with another method than `GET`, `HEAD`, `OPTIONS` need it always.
+
+**Without a declaration** (custom routes of older versions) the HTTP method decides for now: `GET`, `HEAD`, `OPTIONS` read, all others write. The web app logs a warning at the start, and the settings page lists these routes. **With the next major version a route without a declaration counts as `write`**: add the decorator now.
 
 These directories are not tracked by git.
 
@@ -213,9 +229,10 @@ A custom route can show a page in the layout of the web app: a template which ex
 from fastapi import Request
 from index import app
 from routes import routes
-from web_modules import http_functions
+from web_modules import http_functions, route_kind
 
 
+@route_kind.read
 def releases(request: Request):
     return http_functions.get_html_response(request, 'custom_templates/releases.html',
                                             sidebar=routes.get_sidebar_data(request), releases=['6', '7'])
@@ -243,7 +260,7 @@ app.add_api_route('/custom/releases', releases, methods=['GET'])
 | Block of `base.html` | Content |
 |---|---|
 | `title` | Name of the page in the browser tab (`<title> · i-Releaser`) |
-| `nav_active` | Entry of the navigation which is marked: `deployments`, `objects`, `workflows`, `settings`, `logs`, `user`. Empty: none |
+| `nav_active` | Entry of the navigation which is marked: `deployments`, `objects`, `workflows`, `settings` (the menu `Administration`), `permissions`, `logs`, `user`. Empty: none |
 | `page_header` | Breadcrumb, the one `<h1>` of the page and its actions: macro `page_header(title, breadcrumb, meta, status)` |
 | `css` | More stylesheets |
 | `content`, `no_form_content` | The content. Neither is inside a `<form>` |
@@ -259,7 +276,7 @@ Put JavaScript of a custom template into a file in `webapp/static/custom/`, not 
 
 * No `<script>` with code and no `onclick="..."` in the template. Values for the script go into `data-*` attributes; the script finds its elements by them.
 * The template loads the file with `<script type="module" src="{{ url_for('static', path='custom/<name>.js') }}"></script>`.
-* Actions use `POST`. With a login session the web app rejects actions with `GET` (`405`), see [Web API](webapi.md).
+* Actions use `POST`, and their route is declared `@route_kind.write` (see [Read or write](#read-or-write)).
 * `Swal` (SweetAlert2), jQuery and Bootstrap are available on every page. The helpers of the web app are ES modules, see below.
 
 The web app sends a [Content-Security-Policy](technik.md#content-security-policy): the browser doesn't run inline scripts and `onclick` of a template. `C_CSP_REPORT_ONLY = True` in `etc/settings.py` only reports them in the console of the browser, for the time you move your templates.
@@ -318,7 +335,7 @@ document.addEventListener('click', async (event) => {
 });
 ```
 
-`deployment_status.html` is shown in the header of the deployment page, beside its actions (`History`, `Cancel deployment`). Its context: `deployment_dict` (the data of [`/api/get_meta_file_json`](webapi.md): `general`, `custom_data`, `deploy_libs`, ...).
+`deployment_status.html` is shown in the header of the deployment page, before its actions (`Edit custom data`, `Cancel deployment`, ...). Its context: `deployment_dict` (the data of [`/api/get_meta_file_json`](webapi.md): `general`, `custom_data`, `deploy_libs`, ...).
 
 Moving an old custom template:
 

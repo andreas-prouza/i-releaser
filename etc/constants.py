@@ -65,6 +65,9 @@ C_EXTERNAL_URL = ''
 # Tokens of older versions expire this many days after their first use with this version.
 C_TOKEN_MAX_DAYS = 365
 
+# MCP server for AI agents (Claude Code, VS Code) at /mcp, only with an API token (docs/mcp.md). False: /mcp answers 404
+C_MCP_ENABLED = False
+
 # Data retention (docs/features/data-retention.md): deployments which are finished or canceled and haven't changed for this many days
 # are removed with their directory in meta/, once a day (0: keep everything). The newest finished deployment of a project stays.
 C_RETENTION_DAYS = 0

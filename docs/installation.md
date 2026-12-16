@@ -171,6 +171,7 @@ Put a web server with HTTPS in front of the web app, e.g. the IBM HTTP Server (A
   [Placeholders](workflow.md#placeholders) quote or check its values, but scripts have to take care of them too.
   Only give these permissions to trusted users for workflows with a [DB deployment](db-deployment.md#security) (its column expressions are SQL).
 * **Object properties go into commands.** Users with the permission `edit-current-workflow` can change them on the deployment page (e.g. `SET_LIBL`), so they can run commands as the user of the steps. Give it only to people who may do that anyway.
+* **MCP server only with HTTPS and read tokens.** It's off by default (`C_MCP_ENABLED`). If you switch it on, each AI agent gets its own token with the scope `read`, and the agent reads the output of steps and sources, which others have written (prompt injection), see [MCP server](mcp.md#security).
 * **Run the dependency check** regularly: `.venv/bin/pip-audit -r requirements.txt` (5 advisories of `starlette` don't apply, see [known vulnerabilities](technik.md#known-vulnerabilities)).
 
 

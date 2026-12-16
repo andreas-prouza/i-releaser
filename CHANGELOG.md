@@ -1,5 +1,7 @@
 # 4.2.0
 
+* [MCP server](docs/mcp.md) for AI agents (Claude Code, VS Code) at `/mcp`: they read projects, deployments, logs of steps, objects and sources with an API token, and find a deployment by its ticket. Only reading tools. Off by default: `C_MCP_ENABLED = True` in `etc/settings.py` ([feature](docs/features/mcp-server.md))
+* Web API v2: `GET /api/v2/deployments?search=` finds deployments by any value of their custom data (ticket, build package, branch), the commit, the project or the workflow ([details](docs/mcp.md#find-a-deployment-by-ticket)). The database update fills the search text of existing deployments
 * Deployment page: objects which a deployment gets while its page is open (e.g. by a `SCRIPT` step) are shown with the live updates, not only after loading the page again ([details](docs/bugfixes/objects-added-later-not-shown.md))
 * [Properties of objects](docs/features/object-properties-in-web-app.md) on the deployment page: the new column `Properties` shows them in a dialog. With the new permission `edit-current-workflow` (and a code of the two-factor authentication) they can be edited; `db_deployment` stays as the DB deployment has set it. A change makes an approval of the four-eyes check invalid
 * The column `Target library` of the objects is now `Source library`: it's the library the object comes from
@@ -8,8 +10,11 @@
 * The deployment page shows the compile list (section `Compile list`, loaded when it's opened) and, in an opened step, its timeout, whether output on stderr fails it, new job and directory
 * `fail_on_stderr: false` works also for steps run by the processing service: it was lost when a step was loaded from the database ([details](docs/bugfixes/fail-on-stderr-lost-when-loaded.md))
 * Example scripts `save_objects.py` and `backup_old_objects.py`: SQL functions (`sqlfunc`) are saved as `*SRVPGM`. The objects of the DB deployment are left out again, and the backup selects only the objects of its library
+* Security: an API token with the scope `read` could run a stage, cancel or create a deployment with `GET` on the actions of the Web API v1. Each route now declares whether it reads or writes; the scope `read` and the check of the origin go by that, not by the HTTP method. A read token can read with `POST` too (e.g. `/show_details/...`). An action with `GET` and a session answers `403` instead of `405` ([details](docs/bugfixes/token-scope-by-http-method.md))
 
 ## Before you update
+
+* Custom routes (`webapp/custom/routes/`): declare whether each route reads or writes with `@route_kind.read` or `@route_kind.write` ([how](docs/scripts.md#read-or-write)). Without it the HTTP method decides for now, with a warning on the settings page; with the next major version such a route counts as `write`. A custom route which changes data with `GET` must be declared `@route_kind.write`: until then a read token can call it
 
 * Nobody has the new permission `edit-current-workflow`. Properties go into commands (e.g. `SET_LIBL`): give it only to people who may run commands as the user of the steps
 * Approvals of the four-eyes check for deployments whose objects have properties become invalid once and need to be given again

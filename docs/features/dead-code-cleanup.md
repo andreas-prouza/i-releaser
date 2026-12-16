@@ -15,7 +15,7 @@ Code and files which aren't used anymore, or don't work:
 | `Meta_File.is_backup_name_already_in_use` | [meta_file.py:661](../../modules/meta_file.py#L661) | Unused, written for the old JSON meta files |
 | `Meta_File.import_objects_from_config_file_old`, `add_object_from_meta_structure` | [meta_file.py:905](../../modules/meta_file.py#L905) | Unused |
 | `Workflow.get_scripts` | [workflow.py:313](../../modules/workflow.py#L313) | Unused, reads keys which don't exist |
-| `flowchart.get_flowchart_text` | [flowchart.py:267](../../webapp/web_modules/flowchart.py#L267) | Unused, uses `mf.actions` which doesn't exist |
+| `flowchart.get_flowchart_text` | `flowchart.py:267` | Unused, uses `mf.actions` which doesn't exist |
 | `show_json` in the deployment page | `webapp/templates/overview/show-deployment.html` | Unused, calls a URL which doesn't exist |
 | `list-deployments copy.html` | `webapp/templates/overview/` | Copy of a template |
 | `build.run_compile_script`, `gen_commands.generate_commands` | `scripts/examples/` | Marked deprecated, can't be called (see [templates](../bugfixes/example-scripts-and-configs.md)) |

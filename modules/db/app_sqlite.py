@@ -12,7 +12,7 @@ from modules.db import app_info_data
 DB_FILE = os.path.abspath(constants.C_APP_DB_FILE)
 
 # Number of database updates (see get_updates). Stored in the database as `PRAGMA user_version`.
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 # Seconds to wait for a write lock of another process
 DB_TIMEOUT = 30
@@ -180,6 +180,8 @@ def create_tables(db_path=DB_FILE):
                 remote_lib TEXT,
                 backup_lib TEXT,
                 custom_data TEXT,
+                -- The values of the custom data, not compressed, for the search (modules/db/search_text.py)
+                search_text TEXT,
                 parallel_deployment_execution_allowed BOOLEAN,
                 FOREIGN KEY (deploy_version_id) REFERENCES deploy_versions (id)
             )
@@ -445,7 +447,7 @@ def create_tables(db_path=DB_FILE):
 def get_updates() -> list[tuple]:
     """All updates of the database as (schema version after the update, function), in the order they have to be run"""
 
-    from modules.db.updates import v_2_0_1, v_2_0_2, v_2_0_3, v_3_1_0, v_4_1_0
+    from modules.db.updates import v_2_0_1, v_2_0_2, v_2_0_3, v_3_1_0, v_4_1_0, v_4_2_0
 
     return [
         (1, v_2_0_1.add_compression),
@@ -456,6 +458,7 @@ def get_updates() -> list[tuple]:
         (6, v_3_1_0.add_action_options),
         (7, v_3_1_0.add_parallel_options),
         (8, v_4_1_0.add_job_run_at),
+        (9, v_4_2_0.add_search_text),
     ]
 
 
