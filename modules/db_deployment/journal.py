@@ -20,8 +20,9 @@ from modules.db_deployment.state import Table_State
 C_IGNORED_R_TYPES = {'IL'}
 
 # File entries which don't change the rows: open, close, saved, start of save, force, format info,
-# journaling started, access path entries, deleted record count, member changed
-C_IGNORED_F_TYPES = {'OP', 'CL', 'MS', 'SS', 'FD', 'FI', 'JM', 'PD', 'PM', 'PN', 'DE', 'CB'}
+# journaling started, access path entries, deleted record count, member changed,
+# identity value (Db2 has reserved the next IDs of an identity column, the cut-over takes over the counter)
+C_IGNORED_F_TYPES = {'OP', 'CL', 'MS', 'SS', 'FD', 'FI', 'JM', 'PD', 'PM', 'PN', 'DE', 'CB', 'IT'}
 
 # Member cleared (CLRPFM)
 C_CLEARED_F_TYPES = {'CR'}

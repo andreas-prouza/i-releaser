@@ -1,3 +1,19 @@
+# 4.2.1
+
+* DB deployment, **data loss**: a row could get the ID of a deleted row. Affected are tables with an identity column `GENERATED ALWAYS` which reuse deleted records, if rows were deleted and inserted between `db-prepare` and `db-cutover` ([details](docs/bugfixes/db-deployment-wrong-ids.md))
+* DB deployment: `db-copy` failed with `Journal entry F/IT` if rows were inserted into a table with an identity column
+* DB deployment: the old table stayed locked after the cut-over if a view depends on it, and jobs waited about 30 seconds for it
+* DB deployment: the new table continues with the counter of the old table's identity column. Until now it continued after the highest existing ID, so IDs of deleted rows could be assigned a second time, and descending IDs or an increment other than 1 were restarted wrongly. Some IDs can be skipped, up to the `CACHE` size of the old table ([how it works](docs/db-deployment.md#identity-columns), [details](docs/bugfixes/db-deployment-identity-restart.md))
+* DB deployment: `db-prepare` fails, before any data is copied, if an identity column of the new table is defined with `CYCLE`, changes the direction of its increment or doesn't allow the counter of the old table (`MINVALUE`/`MAXVALUE`). The cut-over checks the range again before the swap
+* `docs/db-deployment-spike.py` also checks the counter of identity columns
+* Template `etc/examples/db_deployment.json`: `*CURRENT` without a password, as the ODBC driver can reject `*CURRENT` as password
+
+## Before you update to 4.2.1
+
+* DB deployments which are between `db-prepare` and `db-cutover`, with a table with an identity column: prepare and copy the table again after the update. Wrong IDs which have been applied already aren't corrected
+* DB deployment: if the new table has a higher `START WITH` than the old one, define `MINVALUE` too, otherwise `db-prepare` fails
+* If `etc/db_deployment.json` contains `"password": "*CURRENT"` and the connection fails with `Password for user *CURRENT ... is not correct`, remove the password
+
 # 4.2.0
 
 * [MCP server](docs/mcp.md) for AI agents (Claude Code, VS Code) at `/mcp`: they read projects, deployments, logs of steps, objects and sources with an API token, and find a deployment by its ticket. Only reading tools. Off by default: `C_MCP_ENABLED = True` in `etc/settings.py` ([feature](docs/features/mcp-server.md))

@@ -96,6 +96,13 @@ Found on 2026-12-04:
 |---|---|---|---|---|
 | P2 | [`fail_on_stderr: false` is lost when a step is loaded from the database](fail-on-stderr-lost-when-loaded.md) | bug | code review | finished |
 
+Found on 2026-12-20:
+
+| Priority | Defect | Type | Found by | Status |
+|---|---|---|---|---|
+| P0 | [DB deployment: rows can get the ID of a deleted row](db-deployment-wrong-ids.md) | bug (data loss) | reproduced | finished |
+| P2 | [DB deployment: the restart of identity columns can assign wrong IDs](db-deployment-identity-restart.md) | bug | code review | finished |
+
 Improvements of this review (`docs/features/`):
 
 | Priority | Improvement | Status |

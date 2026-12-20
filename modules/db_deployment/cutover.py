@@ -2,7 +2,7 @@
 Step db-cutover: replaces the old table by the new one
 
 1. Catch up with the changes while the users keep working
-2. Lock the old table and its dependent files exclusively (the lock is held by the job of the connection)
+2. Lock the old table, its indexes and logical files exclusively (the lock is held by the job of the connection)
 3. Apply the remaining changes and compare the number of rows
 4. Finish the new table: reuse of deleted records, identity columns, journaling, authorities
 5. Swap: the old files are moved to the backup library, the new ones from the shadow library to production
@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 
 from modules.db_deployment import catalog, objects, prepare, state, sync
 from modules.db_deployment.connection import Connection, Db_Deployment_Exception, get_error_text, sql_table, sql_name
+from modules.db_deployment.mapping import Column_Mapping, get_increment, is_in_identity_range
 from modules.db_deployment.state import Table_State, Phase, Replaced_Object
 
 if TYPE_CHECKING:
@@ -70,7 +71,9 @@ def cutover_table(db: Connection, meta_file: Meta_File, table: dict, settings: d
     table_sync.open()
     table_sync.catch_up()
 
-    locked = [(o.prod_lib, o.name) for o in replaced if o.in_prod]
+    # Not the views: their lock would be one more lock of the old table, which can't be released anymore
+    # once the view has been created again over the new table. The lock of the table keeps their users out too.
+    locked = [(o.prod_lib, o.name) for o in replaced if o.in_prod and o.kind != 'view']
     lock(db, locked, int(settings['lock_wait_seconds']))
 
     try:
@@ -113,7 +116,52 @@ def unlock(db: Connection, locked: list[tuple[str, str]], backup_lib: str, repla
     for lib, name in locked:
         o = next((o for o in replaced if o.prod_lib == lib and o.name == name), None)
         current_lib = backup_lib if o is not None and o.old_moved else lib
-        db.qcmdexc(f"DLCOBJ OBJ(({current_lib}/{name} *FILE *EXCL))", ignore_errors=True)
+        if not db.qcmdexc(f"DLCOBJ OBJ(({current_lib}/{name} *FILE *EXCL))", ignore_errors=True):
+            logging.warning(f"The lock of {current_lib}/{name} couldn't be released, it ends with the server job")
+
+
+
+def get_identity_restart(db: Connection, st: Table_State, mapping: Column_Mapping, column: str) -> int|None:
+    """
+    Next value of an identity column of the new table. The old table has to be locked.
+
+    The counter of the old table also knows the IDs of deleted rows, so they aren't assigned again.
+    It's not used if it's behind the existing IDs (e.g. inserted with OVERRIDING SYSTEM VALUE).
+
+    Returns:
+        int: None if there is neither a counter nor a row
+    """
+
+    shadow = sql_table(st.shadow_lib, st.prod_file)
+    definition = mapping.new_columns[column]
+    increment = get_increment(definition)
+    furthest, function = (max, 'MAX') if increment > 0 else (min, 'MIN')
+
+    candidates = {}
+
+    last_id = db.query_value(f"SELECT {function}({sql_name(column)}) FROM {shadow}")
+    if last_id is not None:
+        candidates['existing IDs'] = int(last_id) + increment
+
+    if mapping.continues_old_counter(column):
+        counter = catalog.get_next_identity_value(db, st.prod_lib, st.prod_file)
+        if counter is not None:
+            candidates['counter of the old table'] = counter
+
+    if len(candidates) == 0:
+        logging.info(f"{st.prod_lib}/{st.prod_file}: identity column {column} isn't restarted, there are no IDs yet")
+        return None
+
+    source = furthest(candidates, key=candidates.get)
+    restart = candidates[source]
+
+    if not is_in_identity_range(definition, restart):
+        raise Db_Deployment_Exception(f"{st.prod_lib}/{st.prod_file}: identity column {column} has to continue with {restart} ({source}), "
+                                      f"but the new table only allows {definition['identity_minimum']} to {definition['identity_maximum']}. Change MINVALUE/MAXVALUE in its source "
+                                      f"and in {st.shadow_lib}/{st.prod_file} (ALTER TABLE), then run the cut-over again.")
+
+    logging.info(f"{st.prod_lib}/{st.prod_file}: identity column {column} continues with {restart} ({source})")
+    return restart
 
 
 
@@ -127,9 +175,9 @@ def finish_new_table(db: Connection, st: Table_State, table_sync: sync.Table_Syn
         db.qcmdexc(f"CHGPF FILE({shadow_lib}/{name}) REUSEDLT(*YES)")
 
     for column in table_sync.mapping.identity_columns:
-        max_value = db.query_value(f"SELECT MAX({sql_name(column)}) FROM {shadow}")
-        if max_value is not None:
-            db.execute(f"ALTER TABLE {shadow} ALTER COLUMN {sql_name(column)} RESTART WITH {int(max_value) + 1}")
+        restart = get_identity_restart(db, st, table_sync.mapping, column)
+        if restart is not None:
+            db.execute(f"ALTER TABLE {shadow} ALTER COLUMN {sql_name(column)} RESTART WITH {restart}")
 
     info = catalog.get_object_info(db, st.prod_lib, name) or {}
     shadow_info = catalog.get_object_info(db, shadow_lib, name) or {}

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 from modules.db_deployment import catalog, objects, state, sync
 from modules.db_deployment.connection import Connection, Db_Deployment_Exception, sql_table
+from modules.db_deployment.mapping import Column_Mapping, is_in_identity_range
 from modules.db_deployment.state import Table_State, Phase, Replaced_Object
 
 if TYPE_CHECKING:
@@ -78,6 +79,8 @@ def prepare_table(db: Connection, meta_file: Meta_File, table: dict, settings: d
     state.create_work_tables(db, shadow_lib, no)
 
     table_sync = sync.open_table_sync(db, shadow_lib, table, settings)
+    table_sync.mapping.check_identity_columns()
+    check_identity_range(db, st, table_sync.mapping)
     for warning in table_sync.mapping.warnings:
         logging.warning(f"{lib}/{name}: {warning}")
     logging.info(f"{lib}/{name}: columns {', '.join(f'{c} = {e}' for c, e in zip(table_sync.mapping.columns, table_sync.mapping.expressions, strict=True))}")
@@ -100,6 +103,27 @@ def prepare_table(db: Connection, meta_file: Meta_File, table: dict, settings: d
     logging.info(f"{lib}/{name} is prepared in {shadow_lib}, changes are taken from journal {st.journal_lib}/{st.journal_name} since {st.start_time}")
 
     return get_deploy_objects(meta_file, replaced)
+
+
+
+def check_identity_range(db: Connection, st: Table_State, mapping: Column_Mapping) -> None:
+    """
+    The new table has to allow the counter of the old one, otherwise the cut-over would fail after the whole copy.
+    The cut-over checks it again: the counter moves on until then.
+    """
+
+    for name in mapping.identity_columns:
+
+        if not mapping.continues_old_counter(name):
+            continue
+
+        counter = catalog.get_next_identity_value(db, st.prod_lib, st.prod_file)
+        column = mapping.new_columns[name]
+
+        if counter is not None and not is_in_identity_range(column, counter):
+            raise Db_Deployment_Exception(f"{st.prod_lib}/{st.prod_file}: identity column {name} has to continue with {counter} (counter of the old table), "
+                                          f"but the new table only allows {column['identity_minimum']} to {column['identity_maximum']}. "
+                                          "Define MINVALUE/MAXVALUE in its source so that they include this value, then run db-prepare again.")
 
 
 

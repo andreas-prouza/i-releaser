@@ -235,6 +235,41 @@ class Spike:
     return f"INFO generated index SQL:\n{index_sql}"
 
 
+  @check("8. NEXT_IDENTITY_VALUE is never behind the next ID: newest rows deleted, table locked, descending IDs")
+  def identity_counter(self):
+    db, lib, infos = self.db, self.lib, []
+
+    for name, options, sign in [('IDASC', '', 1), ('IDDESC', ' (START WITH -1 INCREMENT BY -1)', -1), ('IDCYCLE', ' (MAXVALUE 1000 CYCLE)', 1)]:
+
+      table = sql_table(lib, name)
+      db.execute(f"CREATE TABLE {table} (ID BIGINT GENERATED ALWAYS AS IDENTITY{options}, TEXT CHAR(10))")
+
+      column = catalog.get_columns(db, lib, name)[0]
+      assert column['identity_increment'] == sign, f"increment of {name}: {column}"
+      assert column['identity_minimum'] is not None and column['identity_maximum'] is not None, f"range of {name}: {column}"
+      assert column['identity_cycle'].strip() == ('YES' if name == 'IDCYCLE' else 'NO'), f"cycle of {name}: {column}"
+
+      unused = catalog.get_next_identity_value(db, lib, name)
+      assert unused is None or unused * sign >= 1, f"{name}, never used: {unused}"
+
+      db.execute(f"INSERT INTO {table} (TEXT) VALUES ('a'), ('b'), ('c')")
+      db.execute(f"DELETE FROM {table} WHERE ABS(ID) > 1")
+
+      # Like the cut-over: read by the job which holds the lock
+      db.qcmdexc(f"ALCOBJ OBJ(({lib}/{name} *FILE *EXCL)) WAIT(10) CONFLICT(*RQSRLS)")
+      try:
+        counter = catalog.get_next_identity_value(db, lib, name)
+      finally:
+        db.qcmdexc(f"DLCOBJ OBJ(({lib}/{name} *FILE *EXCL))")
+
+      db.execute(f"INSERT INTO {table} (TEXT) VALUES ('d')")
+      next_id = db.query_value(f"SELECT ID FROM {table} WHERE TEXT = 'd'")
+      assert counter is not None and counter * sign >= next_id * sign, f"{name}: counter {counter} is behind the next ID {next_id}"
+      infos.append(f"{name}: never used {unused}, counter {counter}, next ID {next_id}")
+
+    return f"INFO {'; '.join(infos)}"
+
+
 
 def main() -> None:
 
@@ -261,6 +296,7 @@ def main() -> None:
     spike.display_journal()
     spike.lock_and_move()
     spike.generate_sql()
+    spike.identity_counter()
 
   finally:
     if not args.keep:

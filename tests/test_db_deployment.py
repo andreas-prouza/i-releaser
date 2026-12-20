@@ -244,6 +244,7 @@ class TestJournal(unittest.TestCase):
         self.assertEqual(journal.classify('R', 'IL'), journal.IGNORE)
         self.assertEqual(journal.classify('F', 'OP'), journal.IGNORE)
         self.assertEqual(journal.classify('F', 'MS'), journal.IGNORE)
+        self.assertEqual(journal.classify('F', 'IT'), journal.IGNORE)
         self.assertEqual(journal.classify('F', 'CR'), journal.CLEAR)
         self.assertEqual(journal.classify('F', 'RG'), journal.FAIL)
         self.assertEqual(journal.classify('F', 'EJ'), journal.FAIL)
@@ -835,7 +836,7 @@ class TestCutover(unittest.TestCase):
 
         db = self.db
         order = [db.index('^catch_up$'),
-                 db.index('^ALCOBJ OBJ\\(\\(PRODLIB/ORDERS \\*FILE \\*EXCL\\) \\(PRODLIB/ORDERSI1 \\*FILE \\*EXCL\\) \\(PRODLIB/ORDERSV \\*FILE \\*EXCL\\)\\)'),
+                 db.index('^ALCOBJ OBJ\\(\\(PRODLIB/ORDERS \\*FILE \\*EXCL\\) \\(PRODLIB/ORDERSI1 \\*FILE \\*EXCL\\)\\) WAIT'),
                  db.index('^drain$'),
                  db.index('^verify_counts$'),
                  db.index('^finish_new_table$'),
@@ -850,7 +851,9 @@ class TestCutover(unittest.TestCase):
 
         moves = [c for c in db.sqls('cl') if c.startswith('MOVOBJ')]
         self.assertEqual(len(moves), 5)
-        self.assertIn('DLCOBJ OBJ((PRODLIB/ORDERSV *FILE *EXCL))', db.sqls('cl'))
+        # A view would lock the old table once more, which couldn't be released after the view has been created again
+        self.assertFalse([c for c in db.sqls('cl') if 'LCOBJ' in c and 'ORDERSV' in c])
+        self.assertIn('DLCOBJ OBJ((B000000001/ORDERSI1 *FILE *EXCL))', db.sqls('cl'))
         self.assertEqual(self.st.phase, Phase.DONE)
         self.assertTrue(all(o.new_moved for o in self.replaced if o.is_moved()))
 
@@ -926,6 +929,156 @@ class TestCutover(unittest.TestCase):
         self.st.phase = Phase.COPYING
         with self.assertRaisesRegex(connection.Db_Deployment_Exception, 'run step db-copy first'):
             self.run_cutover()
+
+
+
+class TestIdentityRestart(unittest.TestCase):
+    """The new table continues with the counter of the old table"""
+
+
+    def identity(self, increment=1, minimum=1, maximum=9999, cycle='NO', identity='YES'):
+        c = column('ID', 'BIGINT', has_default='I', identity=identity, generation='ALWAYS')
+        return dict(c, identity_increment=increment, identity_minimum=minimum, identity_maximum=maximum, identity_cycle=cycle)
+
+
+    def make_mapping(self, new=None, old=None, expressions=None) -> mapping.Column_Mapping:
+        return mapping.Column_Mapping([old or self.identity(), column('TEXT')], [new or self.identity(), column('TEXT')], expressions)
+
+
+    def finish(self, m, counter=None, max_id=None, min_id=None) -> list[str]:
+        """Runs finish_new_table, returns the restart statements"""
+
+        self.db = Fake_Db().on('NEXT_IDENTITY_VALUE', lambda sql, params: counter if params == ['PRODLIB', 'ORDERS'] else None) \
+                           .on('SELECT MAX', max_id).on('SELECT MIN', min_id)
+        cutover.finish_new_table(self.db, make_state(self.db), SimpleNamespace(mapping=m), [])
+        return [s for s in self.db.sqls('execute') if 'RESTART' in s]
+
+
+    def restart_with(self, value) -> list[str]:
+        return [f'ALTER TABLE {connection.sql_table(SHADOW, "ORDERS")} ALTER COLUMN "ID" RESTART WITH {value}']
+
+
+    def test_newest_rows_deleted(self):
+        self.assertEqual(self.finish(self.make_mapping(), counter=5000, max_id=4711), self.restart_with(5000))
+
+
+    def test_empty_table(self):
+        self.assertEqual(self.finish(self.make_mapping(), counter=5000), self.restart_with(5000))
+
+
+    def test_never_used(self):
+        self.assertEqual(self.finish(self.make_mapping()), [])
+
+
+    def test_counter_behind_existing_ids(self):
+        self.assertEqual(self.finish(self.make_mapping(), counter=21, max_id=4711), self.restart_with(4712))
+
+
+    def test_no_counter(self):
+        self.assertEqual(self.finish(self.make_mapping(), max_id=4711), self.restart_with(4712))
+
+
+    def test_negative_increment(self):
+
+        m = self.make_mapping(self.identity(-1, -9999, -1), self.identity(-1, -9999, -1))
+
+        self.assertEqual(self.finish(m, counter=-121, max_id=-1, min_id=-100), self.restart_with(-121))
+        self.assertEqual(self.finish(m, counter=-21, max_id=-1, min_id=-100), self.restart_with(-101))
+
+
+    def test_increment(self):
+        m = self.make_mapping(self.identity(10), self.identity(10))
+        self.assertEqual(self.finish(m, max_id=4710), self.restart_with(4720))
+
+
+    def test_no_identity_column_before(self):
+        m = self.make_mapping(old=column('ID', 'BIGINT'))
+        self.assertEqual(self.finish(m, counter=5000, max_id=4711), self.restart_with(4712))
+
+
+    def test_expression(self):
+        m = self.make_mapping(expressions={'id': 'ID + 1000'})
+        self.assertEqual(self.finish(m, counter=5000, max_id=1500), self.restart_with(1501))
+
+
+    def test_prepare_checks(self):
+
+        self.make_mapping().check_identity_columns()
+        self.make_mapping(self.identity(10)).check_identity_columns()
+
+        with self.assertRaisesRegex(connection.Db_Deployment_Exception, 'CYCLE'):
+            self.make_mapping(self.identity(cycle='YES')).check_identity_columns()
+        with self.assertRaisesRegex(connection.Db_Deployment_Exception, 'direction'):
+            self.make_mapping(self.identity(-1)).check_identity_columns()
+
+        # The counter of the old table isn't used
+        self.make_mapping(self.identity(-1), expressions={'ID': '-ID'}).check_identity_columns()
+
+
+    def test_prepare_checks_the_range(self):
+
+        def check(m, counter):
+            db = Fake_Db().on('NEXT_IDENTITY_VALUE', counter)
+            prepare.check_identity_range(db, make_state(db), m)
+            return db.calls
+
+        # Inside the range, its limits, no counter
+        for counter in [5000, 1, 9999, None]:
+            check(self.make_mapping(), counter)
+
+        for definition, counter in [(self.identity(maximum=1000), 5000), (self.identity(minimum=100000, maximum=999999), 4712)]:
+            with self.subTest(counter=counter):
+                with self.assertRaisesRegex(connection.Db_Deployment_Exception, f'continue with {counter}.*MINVALUE/MAXVALUE'):
+                    check(self.make_mapping(definition), counter)
+
+        # The counter of the old table isn't used
+        self.assertEqual(check(self.make_mapping(self.identity(maximum=1000), old=column('ID', 'BIGINT')), 5000), [])
+        self.assertEqual(check(self.make_mapping(self.identity(maximum=1000), expressions={'ID': 'ID - 1'}), 5000), [])
+
+
+    def test_prepare_fails_before_the_copy(self):
+        for definition, error in [(self.identity(cycle='YES'), 'CYCLE'), (self.identity(maximum=1000), 'continue with 5000')]:
+            with self.subTest(error=error):
+                self.check_prepare_fails(definition, error)
+
+
+    def check_prepare_fails(self, definition, error):
+
+        db = Fake_Db().on('NEXT_IDENTITY_VALUE', 5000)
+        st = make_state(db, phase=Phase.NEW)
+        table_sync = Mock(mapping=self.make_mapping(definition))
+
+        with patch.object(Table_State, 'load', lambda s: st), patch.object(sync, 'open_table_sync', return_value=table_sync), \
+             patch.multiple(prepare, ensure_shadow_lib=Mock(), remove_shadow_objects=Mock(), check_table=Mock(), start_journaling=Mock(),
+                            get_replaced_objects=Mock(return_value=[]), build_shadow_objects=Mock()):
+            with self.assertRaisesRegex(connection.Db_Deployment_Exception, error):
+                prepare.prepare_table(db, SimpleNamespace(id=1), {'no': 1, 'lib': 'PRODLIB', 'name': 'ORDERS'}, SETTINGS)
+
+        table_sync.test.assert_not_called()
+        self.assertEqual(st.phase, Phase.NEW)
+
+
+    def test_out_of_range(self):
+        """The cut-over fails, nothing is swapped and the locks are released"""
+
+        for definition, counter in [(self.identity(maximum=100), 101), (self.identity(minimum=1000), 21)]:
+            with self.subTest(counter=counter):
+
+                db = Fake_Db().on('NEXT_IDENTITY_VALUE', counter).on('SELECT MAX', 1)
+                st = make_state(db, phase=Phase.COPIED)
+                table_sync = Mock(mapping=self.make_mapping(definition))
+                replaced = [Replaced_Object(1, 0, 'table', 'deployment', 'PRODLIB', 'ORDERS', True)]
+
+                with patch.object(Table_State, 'load', lambda s, st=st: st), patch.object(state, 'load_objects', return_value=replaced), \
+                     patch.object(sync, 'open_table_sync', return_value=table_sync):
+                    with self.assertRaisesRegex(connection.Db_Deployment_Exception, f'continue with {counter}.*MINVALUE/MAXVALUE'):
+                        cutover.cutover_table(db, SimpleNamespace(id=1, backup_deploy_lib='b000000001'),
+                                              {'no': 1, 'lib': 'PRODLIB', 'name': 'ORDERS'}, SETTINGS)
+
+                self.assertFalse(any(c.startswith('MOVOBJ') for c in db.sqls('cl')))
+                self.assertFalse(any('RESTART' in s for s in db.sqls('execute')))
+                self.assertLess(db.index('^ALCOBJ'), db.index('NEXT_IDENTITY_VALUE'))
+                self.assertLess(db.index('NEXT_IDENTITY_VALUE'), db.index('^DLCOBJ'))
 
 
 
@@ -1241,6 +1394,9 @@ class Sim_Db:
             for t in self.in_list(sql):
                 if t in self.shadow:
                     row = self.stage[source[t]]
+                    if '"ID"' not in sql.split(') = (')[0]:
+                        # Identity column: an UPDATE can't change it
+                        row = (self.shadow[t][0], row[1])
                     self.check_unique(row, own_rrn=t)
                     self.shadow[t] = row
                     count += 1
@@ -1300,6 +1456,12 @@ class Sim_Db:
 
         if sql.startswith('SELECT SRC_RRN, TGT_RRN FROM "S000000001"."IRMAP001" WHERE SRC_RRN IN'):
             return [{'src_rrn': s, 'tgt_rrn': self.map[s]} for s in self.in_list(sql) if s in self.map]
+
+        if sql.startswith('SELECT S.IR_SRC_RRN FROM "S000000001"."ORDERS" T JOIN "S000000001"."IRMAP001" M'):
+            assert 'T."ID" IS DISTINCT FROM S."ID"' in sql, sql
+            targets = ints(sql.split('RRN(T) IN (')[1].split(')')[0])
+            return [{'ir_src_rrn': s} for s, t in self.map.items() if t in targets and t in self.shadow and s in self.stage
+                    and self.shadow[t][0] != self.stage[s][0]]
 
         if sql.startswith('SELECT RRN(T) AS RRN FROM "S000000001"."ORDERS" T WHERE RRN(T) IN'):
             return [{'rrn': t} for t in self.in_list(sql) if t in self.shadow]
@@ -1388,6 +1550,22 @@ class TestSyncSimulation(unittest.TestCase):
                 sim.p_update(r2, (key, sim.prod[r2][1]))
 
 
+    def work_with_identity(self, sim: Sim_Db, rnd: random.Random, changes: int) -> None:
+        """Like `work`, but the IDs come from an identity column: never changed, a new row often reuses the RRN of a deleted one"""
+
+        for _ in range(changes):
+            rrn = rnd.choice(sorted(sim.prod))
+            action = rnd.random()
+
+            if action < 0.4:
+                self.last_id += 1
+                sim.p_insert((self.last_id, f"new{self.last_id}"))
+            elif action < 0.7:
+                sim.p_update(rrn, (sim.prod[rrn][0], f"upd{rnd.randint(0, 9999)}"))
+            else:
+                sim.p_delete(rrn)
+
+
     def run_deployment(self, sim, t, rnd):
 
         original_stage_range = t.stage_range
@@ -1422,6 +1600,26 @@ class TestSyncSimulation(unittest.TestCase):
                 self.run_deployment(sim, t, rnd)
                 self.assert_equal(sim)
                 self.assertEqual(t.state.phase, Phase.COPIED)
+
+
+    def make_with_identity(self, seed):
+
+        sim, t, rnd = self.make(seed=seed)
+        columns = [column('ID', 'INTEGER', has_default='I', identity='YES', generation='ALWAYS'), column('TEXT')]
+        t.mapping = mapping.Column_Mapping(columns, columns)
+        self.last_id = 1000
+        return sim, t, rnd
+
+
+    def test_identity_column(self):
+        """A new row in the place of a deleted one keeps its own ID"""
+
+        with patch.object(self, 'work', self.work_with_identity):
+            for seed in range(25):
+                with self.subTest(seed=seed):
+                    sim, t, rnd = self.make_with_identity(seed)
+                    self.run_deployment(sim, t, rnd)
+                    self.assert_equal(sim)
 
 
     def test_without_key(self):
