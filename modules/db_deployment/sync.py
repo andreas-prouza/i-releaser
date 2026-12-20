@@ -283,6 +283,29 @@ class Table_Sync:
                 f"ON A.IR_RRN = B.IR_RRN AND {condition}")
 
 
+    def get_replaced_rows(self, rrns: list[int], mapped: dict[int, int]) -> list[int]:
+        """
+        RRNs of staged rows which can't become equal by an UPDATE, because a column which is generated always differs (identity column).
+        This happens if the old table reuses deleted records: the RRN belongs to another row now.
+        """
+
+        fixed = [c for c in self.mapping.columns if c not in self.mapping.update_columns]
+        if len(rrns) == 0 or len(fixed) == 0:
+            return []
+
+        differs = ' OR '.join(f"T.{sql_name(c)} IS DISTINCT FROM S.{sql_name(c)}" for c in fixed)
+        replaced = []
+
+        for i in range(0, len(rrns), C_IN_LIST_SIZE):
+            part = rrns[i:i + C_IN_LIST_SIZE]
+            rows = self.db.query(f"SELECT S.IR_SRC_RRN FROM {self.shadow} T JOIN {self.map_table} M ON M.TGT_RRN = RRN(T) "
+                                 f"JOIN {self.stage_table} S ON S.IR_SRC_RRN = M.SRC_RRN "
+                                 f"WHERE RRN(T) IN ({sql_int_list(mapped[r] for r in part)}) AND ({differs})")
+            replaced += [int(r['ir_src_rrn']) for r in rows]
+
+        return sorted(replaced)
+
+
     def update_rows(self, rrns: list[int], mapped: dict[int, int]) -> list[int]:
         """
         Updates rows of the new table with the staged rows.
@@ -478,6 +501,7 @@ class Table_Sync:
         * Row exists in both: updated
         * Row is new: inserted
         * Row can't be updated (e.g. it takes over a key value of another row of the batch): deleted and inserted
+        * Another row has taken over the RRN of a deleted one, so its identity column differs: deleted and inserted
         """
 
         in_list = sql_int_list(rrns)
@@ -494,7 +518,9 @@ class Table_Sync:
         self.delete_rows([r for r in mapped if r not in staged_set], mapped)
 
         update = [r for r in staged if r in mapped]
-        failed = self.update_rows(update, mapped)
+        failed = self.get_replaced_rows(update, mapped)
+        replaced = set(failed)
+        failed += self.update_rows([r for r in update if r not in replaced], mapped)
         self.delete_rows(failed, mapped)
 
         failed_set = set(failed)

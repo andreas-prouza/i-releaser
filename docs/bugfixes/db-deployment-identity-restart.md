@@ -88,7 +88,7 @@ Checked with the spike script on IBM i 7.5 on 2026-12-20 (check 8), read while t
 | Descending (`START WITH -1 INCREMENT BY -1`) | -1 | -21 | -4 |
 | `CYCLE` | 1 | 21 | 4 |
 
-The check of `db-prepare` and the restart of the cut-over were run on test tables there too: newest or all rows deleted, `NO CACHE` (continues with 4, no ID skipped), descending, never used, outside the range (also corrected with `ALTER TABLE`). A complete DB deployment wasn't run.
+The check of `db-prepare` and the restart of the cut-over were run on test tables there too: newest or all rows deleted, `NO CACHE` (continues with 4, no ID skipped), descending, never used, outside the range (also corrected with `ALTER TABLE`). A complete DB deployment was run afterwards, see [wrong IDs](db-deployment-wrong-ids.md#test-on-an-ibm-i).
 
 
 ## Implementation

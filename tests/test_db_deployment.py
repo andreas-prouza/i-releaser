@@ -244,6 +244,7 @@ class TestJournal(unittest.TestCase):
         self.assertEqual(journal.classify('R', 'IL'), journal.IGNORE)
         self.assertEqual(journal.classify('F', 'OP'), journal.IGNORE)
         self.assertEqual(journal.classify('F', 'MS'), journal.IGNORE)
+        self.assertEqual(journal.classify('F', 'IT'), journal.IGNORE)
         self.assertEqual(journal.classify('F', 'CR'), journal.CLEAR)
         self.assertEqual(journal.classify('F', 'RG'), journal.FAIL)
         self.assertEqual(journal.classify('F', 'EJ'), journal.FAIL)
@@ -835,7 +836,7 @@ class TestCutover(unittest.TestCase):
 
         db = self.db
         order = [db.index('^catch_up$'),
-                 db.index('^ALCOBJ OBJ\\(\\(PRODLIB/ORDERS \\*FILE \\*EXCL\\) \\(PRODLIB/ORDERSI1 \\*FILE \\*EXCL\\) \\(PRODLIB/ORDERSV \\*FILE \\*EXCL\\)\\)'),
+                 db.index('^ALCOBJ OBJ\\(\\(PRODLIB/ORDERS \\*FILE \\*EXCL\\) \\(PRODLIB/ORDERSI1 \\*FILE \\*EXCL\\)\\) WAIT'),
                  db.index('^drain$'),
                  db.index('^verify_counts$'),
                  db.index('^finish_new_table$'),
@@ -850,7 +851,9 @@ class TestCutover(unittest.TestCase):
 
         moves = [c for c in db.sqls('cl') if c.startswith('MOVOBJ')]
         self.assertEqual(len(moves), 5)
-        self.assertIn('DLCOBJ OBJ((PRODLIB/ORDERSV *FILE *EXCL))', db.sqls('cl'))
+        # A view would lock the old table once more, which couldn't be released after the view has been created again
+        self.assertFalse([c for c in db.sqls('cl') if 'LCOBJ' in c and 'ORDERSV' in c])
+        self.assertIn('DLCOBJ OBJ((B000000001/ORDERSI1 *FILE *EXCL))', db.sqls('cl'))
         self.assertEqual(self.st.phase, Phase.DONE)
         self.assertTrue(all(o.new_moved for o in self.replaced if o.is_moved()))
 
@@ -1391,6 +1394,9 @@ class Sim_Db:
             for t in self.in_list(sql):
                 if t in self.shadow:
                     row = self.stage[source[t]]
+                    if '"ID"' not in sql.split(') = (')[0]:
+                        # Identity column: an UPDATE can't change it
+                        row = (self.shadow[t][0], row[1])
                     self.check_unique(row, own_rrn=t)
                     self.shadow[t] = row
                     count += 1
@@ -1450,6 +1456,12 @@ class Sim_Db:
 
         if sql.startswith('SELECT SRC_RRN, TGT_RRN FROM "S000000001"."IRMAP001" WHERE SRC_RRN IN'):
             return [{'src_rrn': s, 'tgt_rrn': self.map[s]} for s in self.in_list(sql) if s in self.map]
+
+        if sql.startswith('SELECT S.IR_SRC_RRN FROM "S000000001"."ORDERS" T JOIN "S000000001"."IRMAP001" M'):
+            assert 'T."ID" IS DISTINCT FROM S."ID"' in sql, sql
+            targets = ints(sql.split('RRN(T) IN (')[1].split(')')[0])
+            return [{'ir_src_rrn': s} for s, t in self.map.items() if t in targets and t in self.shadow and s in self.stage
+                    and self.shadow[t][0] != self.stage[s][0]]
 
         if sql.startswith('SELECT RRN(T) AS RRN FROM "S000000001"."ORDERS" T WHERE RRN(T) IN'):
             return [{'rrn': t} for t in self.in_list(sql) if t in self.shadow]
@@ -1538,6 +1550,22 @@ class TestSyncSimulation(unittest.TestCase):
                 sim.p_update(r2, (key, sim.prod[r2][1]))
 
 
+    def work_with_identity(self, sim: Sim_Db, rnd: random.Random, changes: int) -> None:
+        """Like `work`, but the IDs come from an identity column: never changed, a new row often reuses the RRN of a deleted one"""
+
+        for _ in range(changes):
+            rrn = rnd.choice(sorted(sim.prod))
+            action = rnd.random()
+
+            if action < 0.4:
+                self.last_id += 1
+                sim.p_insert((self.last_id, f"new{self.last_id}"))
+            elif action < 0.7:
+                sim.p_update(rrn, (sim.prod[rrn][0], f"upd{rnd.randint(0, 9999)}"))
+            else:
+                sim.p_delete(rrn)
+
+
     def run_deployment(self, sim, t, rnd):
 
         original_stage_range = t.stage_range
@@ -1572,6 +1600,26 @@ class TestSyncSimulation(unittest.TestCase):
                 self.run_deployment(sim, t, rnd)
                 self.assert_equal(sim)
                 self.assertEqual(t.state.phase, Phase.COPIED)
+
+
+    def make_with_identity(self, seed):
+
+        sim, t, rnd = self.make(seed=seed)
+        columns = [column('ID', 'INTEGER', has_default='I', identity='YES', generation='ALWAYS'), column('TEXT')]
+        t.mapping = mapping.Column_Mapping(columns, columns)
+        self.last_id = 1000
+        return sim, t, rnd
+
+
+    def test_identity_column(self):
+        """A new row in the place of a deleted one keeps its own ID"""
+
+        with patch.object(self, 'work', self.work_with_identity):
+            for seed in range(25):
+                with self.subTest(seed=seed):
+                    sim, t, rnd = self.make_with_identity(seed)
+                    self.run_deployment(sim, t, rnd)
+                    self.assert_equal(sim)
 
 
     def test_without_key(self):

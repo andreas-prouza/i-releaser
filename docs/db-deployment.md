@@ -40,7 +40,7 @@ It's implemented in Python and SQL: no RPG programs are generated.
 The cut-over:
 
 1. Catch up with the changes while the users still work.
-2. Lock the old table and its dependent files exclusively: `ALCOBJ … CONFLICT(*RQSRLS)`, which also asks jobs with pseudo-closed cursors to release them.
+2. Lock the old table, its indexes and its logical files exclusively (views are covered by the lock of the table): `ALCOBJ … CONFLICT(*RQSRLS)`, which also asks jobs with pseudo-closed cursors to release them.
 3. Apply the remaining changes and compare the number of rows of the old table, the new table and the map table.
 4. Finish the new table:
    * `REUSEDLT` as defined by its source;
@@ -56,7 +56,7 @@ If moving an object fails, the objects moved so far are moved back.
 
 ### Identity columns
 
-The new table gets the rows with their existing IDs. At the cut-over, its counter is restarted while the old table is locked:
+The new table gets the rows with their existing IDs. If a new row takes the place (RRN) of a deleted one in the old table, the copied row is deleted and the new one inserted, as an `UPDATE` can't change its ID. At the cut-over, its counter is restarted while the old table is locked:
 
 ```mermaid
 flowchart TD

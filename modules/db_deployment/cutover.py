@@ -2,7 +2,7 @@
 Step db-cutover: replaces the old table by the new one
 
 1. Catch up with the changes while the users keep working
-2. Lock the old table and its dependent files exclusively (the lock is held by the job of the connection)
+2. Lock the old table, its indexes and logical files exclusively (the lock is held by the job of the connection)
 3. Apply the remaining changes and compare the number of rows
 4. Finish the new table: reuse of deleted records, identity columns, journaling, authorities
 5. Swap: the old files are moved to the backup library, the new ones from the shadow library to production
@@ -71,7 +71,9 @@ def cutover_table(db: Connection, meta_file: Meta_File, table: dict, settings: d
     table_sync.open()
     table_sync.catch_up()
 
-    locked = [(o.prod_lib, o.name) for o in replaced if o.in_prod]
+    # Not the views: their lock would be one more lock of the old table, which can't be released anymore
+    # once the view has been created again over the new table. The lock of the table keeps their users out too.
+    locked = [(o.prod_lib, o.name) for o in replaced if o.in_prod and o.kind != 'view']
     lock(db, locked, int(settings['lock_wait_seconds']))
 
     try:
@@ -114,7 +116,8 @@ def unlock(db: Connection, locked: list[tuple[str, str]], backup_lib: str, repla
     for lib, name in locked:
         o = next((o for o in replaced if o.prod_lib == lib and o.name == name), None)
         current_lib = backup_lib if o is not None and o.old_moved else lib
-        db.qcmdexc(f"DLCOBJ OBJ(({current_lib}/{name} *FILE *EXCL))", ignore_errors=True)
+        if not db.qcmdexc(f"DLCOBJ OBJ(({current_lib}/{name} *FILE *EXCL))", ignore_errors=True):
+            logging.warning(f"The lock of {current_lib}/{name} couldn't be released, it ends with the server job")
 
 
 
