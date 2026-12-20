@@ -75,6 +75,7 @@ Each implementation adds the abbreviations and terms it introduces.
 | Hash chain | Each entry of a log contains the hash of the previous one, so a deleted or changed entry is detected (see [audit log](features/audit-log.md)) |
 | Heartbeat | Sign of life of a running job of the processing service, every `C_SERVICE_HEARTBEAT_INTERVAL` seconds |
 | Hook | Python function of `scripts/` which a workflow runs on an event, e.g. `stage_failed`, see [workflow](workflow.md#hooks) |
+| Identity column | Column whose values Db2 assigns from a counter of the table, e.g. an ID. The [DB deployment](db-deployment.md#identity-columns) takes over the counter |
 | Job | One run of a stage by the processing service. Table `processing_jobs`, statuses `queued`, `running`, `finished`, `failed`, `canceled` |
 | Level (object) | Order of the deployment of an object: lower levels first. Steps of one level can run at the same time (`parallel_group` `level-{n}` of `scripts/obi.py`) |
 | Live updates | The deployment page updates its parts when the deployment changes, without loading the page again |

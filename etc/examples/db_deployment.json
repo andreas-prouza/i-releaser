@@ -2,8 +2,7 @@
   "connections": {
     "localhost": {
       "system": "localhost",
-      "user": "*CURRENT",
-      "password": "*CURRENT"
+      "user": "*CURRENT"
     },
     "prod400": {
       "system": "prod400.example.com",

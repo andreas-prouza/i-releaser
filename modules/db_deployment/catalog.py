@@ -39,11 +39,23 @@ def get_columns(db: Connection, lib: str, name: str) -> list[dict]:
 
     Returns:
         list[dict]: column_name, system_column_name, data_type, is_nullable (Y/N), has_default, is_identity (YES/NO),
-                    identity_generation (ALWAYS/BY DEFAULT)
+                    identity_generation (ALWAYS/BY DEFAULT), identity_increment, identity_minimum, identity_maximum, identity_cycle (YES/NO)
     """
 
-    return db.query("SELECT COLUMN_NAME, SYSTEM_COLUMN_NAME, DATA_TYPE, IS_NULLABLE, HAS_DEFAULT, IS_IDENTITY, IDENTITY_GENERATION "
+    return db.query("SELECT COLUMN_NAME, SYSTEM_COLUMN_NAME, DATA_TYPE, IS_NULLABLE, HAS_DEFAULT, IS_IDENTITY, IDENTITY_GENERATION, "
+                    "IDENTITY_INCREMENT, IDENTITY_MINIMUM, IDENTITY_MAXIMUM, IDENTITY_CYCLE "
                     "FROM QSYS2.SYSCOLUMNS WHERE SYSTEM_TABLE_SCHEMA = ? AND SYSTEM_TABLE_NAME = ? ORDER BY ORDINAL_POSITION", [lib, name])
+
+
+
+def get_next_identity_value(db: Connection, lib: str, name: str) -> int|None:
+    """
+    Counter of the identity column of a table: never behind the next ID, but it can be ahead of it.
+    Db2 reserves IDs in blocks (CACHE), this is the first one which isn't reserved yet.
+    """
+
+    value = db.query_value("SELECT NEXT_IDENTITY_VALUE FROM QSYS2.SYSPARTITIONSTAT WHERE SYSTEM_TABLE_SCHEMA = ? AND SYSTEM_TABLE_NAME = ?", [lib, name])
+    return None if value is None else int(value)
 
 
 

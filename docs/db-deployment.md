@@ -44,7 +44,7 @@ The cut-over:
 3. Apply the remaining changes and compare the number of rows of the old table, the new table and the map table.
 4. Finish the new table:
    * `REUSEDLT` as defined by its source;
-   * identity columns restarted after the highest value;
+   * identity columns continue with the counter of the old table, so IDs of deleted rows aren't assigned again ([details](#identity-columns));
    * journaled to the journal of the old table, with the same `IMAGES`/`OMTJRNE`;
    * authorities of the old files (`GRTOBJAUT REFOBJ`).
 5. Swap: the old table and its dependent files are moved to the backup library of the deployment (`b000000123`). The new ones are moved from the shadow library to production.
@@ -52,6 +52,32 @@ The cut-over:
 7. Release the locks.
 
 If moving an object fails, the objects moved so far are moved back.
+
+
+### Identity columns
+
+The new table gets the rows with their existing IDs. At the cut-over, its counter is restarted while the old table is locked:
+
+```mermaid
+flowchart TD
+    A{"Identity column in the old table too,<br>values copied unchanged?"} -- yes --> B["Counter of the old table<br>(NEXT_IDENTITY_VALUE)"]
+    A -- "no (new identity column, or expression)" --> C["Last existing ID + increment"]
+    B --> D{"Behind the existing IDs?"}
+    D -- yes --> C
+    D -- no --> E{"Within MINVALUE/MAXVALUE<br>of the new table?"}
+    C --> E
+    E -- yes --> F["RESTART WITH"]
+    E -- no --> G["Cut-over fails before the swap"]
+```
+
+* IDs can be skipped, up to the `CACHE` size of the old table (default 20): Db2 reserves IDs in blocks, and the counter shows the first one which isn't reserved yet.
+* The log of `db-cutover` shows the restart value and where it comes from.
+* `db-prepare` fails if
+  * the column is defined with `CYCLE`,
+  * the sign of its increment changes, or
+  * the counter of the old table is already outside `MINVALUE`/`MAXVALUE` of the new table.
+* If the new table has a higher `START WITH` than the old one, define `MINVALUE` too. Otherwise the start value is the lower limit, and the counter of the old table is outside the range.
+* The cut-over checks the range again, as the counter moves on during the copy. If it fails: change `MINVALUE`/`MAXVALUE` in the source and with `ALTER TABLE` in the shadow library, then run `db-cutover` again.
 
 
 ## Requirements and limitations
@@ -112,7 +138,8 @@ It checks:
 * `DISPLAY_JOURNAL`;
 * `STRJRNPF` while the table is in use;
 * `ALCOBJ` over ODBC, and `MOVOBJ` of a locked file;
-* `GENERATE_SQL`.
+* `GENERATE_SQL`;
+* the counter of identity columns.
 
 Every check must show `PASS` or `INFO`.
 
@@ -126,7 +153,7 @@ Every check must show `PASS` or `INFO`.
    ```json
    {
      "connections": {
-       "localhost": {"system": "localhost", "user": "*CURRENT", "password": "*CURRENT"},
+       "localhost": {"system": "localhost", "user": "*CURRENT"},
        "prod400":   {"system": "prod400.example.com", "user": "IRELEASER", "password_env": "I_RELEASER_DB_PROD400_PASSWORD"}
      },
      "defaults": {"batch_size": 50000, "lock_wait_seconds": 60}
@@ -136,7 +163,7 @@ Every check must show `PASS` or `INFO`.
    | Connection key | Description |
    |---|---|
    | `system` | Host name of the IBM i (default: the key) |
-   | `user`, `password` | User profile and password |
+   | `user`, `password` | User profile and password. For the system i-Releaser runs on: `*CURRENT` without a password, the user of the job |
    | `password_env` | Name of an environment variable with the password, instead of `password` |
    | `driver` | ODBC driver (default: `IBM i Access ODBC Driver`) |
    | `options` | More keywords of the connection string |

@@ -44,6 +44,19 @@ def is_generated_always(column: dict) -> bool:
 
 
 
+def get_increment(column: dict) -> int:
+    """Increment of an identity column, negative if its values descend"""
+    return int(column.get('identity_increment') or 1)
+
+
+
+def is_in_identity_range(column: dict, value: int) -> bool:
+    """MINVALUE/MAXVALUE of an identity column allow the value"""
+    minimum, maximum = column.get('identity_minimum'), column.get('identity_maximum')
+    return (minimum is None or value >= minimum) and (maximum is None or value <= maximum)
+
+
+
 class Column_Mapping:
     """
     Attributes
@@ -74,8 +87,12 @@ class Column_Mapping:
         self.overriding = False
         self.warnings: list[str] = []
 
-        old_names = {c['column_name'] for c in old_columns}
+        self.old_columns = {c['column_name']: c for c in old_columns}
+        self.new_columns = {c['column_name']: c for c in new_columns}
+
+        old_names = set(self.old_columns)
         configured = {k.upper(): v for k, v in (expressions or {}).items()}
+        self.configured = set(configured)
         new_names = {c['column_name'].upper() for c in new_columns}
 
         unknown = [k for k in configured if k not in new_names]
@@ -128,6 +145,30 @@ class Column_Mapping:
         dropped = sorted(old_names - {c['column_name'] for c in new_columns})
         if len(dropped) > 0:
             self.warnings.append(f"Columns which don't exist in the new table are dropped: {', '.join(dropped)}")
+
+
+    def continues_old_counter(self, name: str) -> bool:
+        """The values of the identity column are copied unchanged from an identity column of the old table"""
+
+        return name in self.identity_columns and name.upper() not in self.configured and is_identity(self.old_columns[name])
+
+
+    def check_identity_columns(self) -> None:
+        """Raises an exception if an identity column of the new table can't be restarted at the cut-over"""
+
+        for name, column in self.new_columns.items():
+
+            if not is_identity(column):
+                continue
+
+            if (column.get('identity_cycle') or '').strip().upper() == 'YES':
+                raise Db_Deployment_Exception(f"Identity column {name} is defined with CYCLE, which is not supported")
+
+            if self.continues_old_counter(name):
+                old, new = get_increment(self.old_columns[name]), get_increment(column)
+                if (old < 0) != (new < 0):
+                    raise Db_Deployment_Exception(f"Identity column {name}: the increment changes its direction (old table {old}, new table {new}), "
+                                                  "so the new table can't continue with the IDs of the old one")
 
 
     def get_column_list(self, prefix: str='') -> str:
