@@ -1875,3 +1875,45 @@ html .ir-code pre[class*=language-] {
 .ir-compile-cmds li + li {
     margin-top: var(--ir-space-1);
 }
+
+
+/* Events of objects and deployments (docs/features/object-events.md): dialog of an object, page Events */
+
+.ir-events-table {
+    margin: 0;
+    font-size: var(--ir-font-size-sm);
+}
+
+.ir-events-table td,
+.ir-events-table th {
+    padding: var(--ir-space-1) var(--ir-space-2);
+    vertical-align: top;
+}
+
+.ir-events-table time {
+    white-space: nowrap;
+}
+
+/* Events of the object in a rollback of the deployment */
+.ir-events-table tr.ir-event-rollback > td {
+    background: var(--bs-warning-bg-subtle);
+}
+
+.ir-event-details summary {
+    font-size: var(--ir-font-size-sm);
+    color: var(--bs-secondary-color);
+}
+
+.ir-event-details pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 16rem;
+}
+
+.ir-events-more {
+    margin-top: var(--ir-space-2);
+}
+
+.ir-rollback-links {
+    margin: var(--ir-space-1) 0 0;
+}

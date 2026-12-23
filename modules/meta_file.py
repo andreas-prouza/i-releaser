@@ -916,6 +916,20 @@ class Meta_File:
 
 
 
+    def set_rollback_of(self, original: 'Meta_File') -> None:
+        """
+        This deployment rolls back the original: the timeline of an object of the original shows the events of the
+        rollback too (docs/features/object-events.md, requirement 5). Called by the rollback script.
+        """
+
+        if original.id == self.id:
+            raise ValueError("A deployment can't roll back itself")
+
+        from modules.db import meta_file_data
+        meta_file_data.set_rollback_of(self.id, original.id)
+
+
+
     def set_libs(self):
         self.main_deploy_lib = f"d{str(self.id).zfill(9)}"
         self.backup_deploy_lib = f"b{str(self.id).zfill(9)}"

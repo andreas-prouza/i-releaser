@@ -377,6 +377,34 @@ def get_workflow_name(meta_file_id: int) -> str|None:
 
 
 
+def set_rollback_of(meta_file_id: int, original_id: int) -> None:
+    """The deployment rolls back the original (docs/features/object-events.md, requirement 5)"""
+
+    with app_sqlite.get_db_connection() as conn:
+        conn.execute("UPDATE meta_files SET rollback_of = ? WHERE id = ?", (original_id, meta_file_id))
+        conn.commit()
+
+
+
+def get_rollback_links(meta_file_id: int) -> dict:
+    """
+    Returns:
+        dict: `rollback_of` (the deployment this one rolls back, or None) and `rollbacks` (the deployments which roll back
+              this one, newest first), each with id, project, version, status and workflow
+    """
+
+    query = """SELECT mf.id, mf.project, dv.version, mf.status, wd.name AS workflow FROM meta_files mf
+                 LEFT JOIN deploy_versions dv ON dv.id = mf.deploy_version_id
+                 LEFT JOIN workflow_definitions wd ON wd.meta_file_id = mf.id"""
+
+    with app_sqlite.get_db_connection() as conn:
+        original = conn.execute(f"{query} WHERE mf.id = (SELECT rollback_of FROM meta_files WHERE id = ?)", (meta_file_id,)).fetchone()
+        rollbacks = conn.execute(f"{query} WHERE mf.rollback_of = ? ORDER BY mf.id DESC", (meta_file_id,)).fetchall()
+
+    return {'rollback_of': dict(original) if original else None, 'rollbacks': [dict(row) for row in rollbacks]}
+
+
+
 def get_workflow_names() -> list[str]:
     """Names of all workflows which have deployments"""
 

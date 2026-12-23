@@ -14,7 +14,7 @@ from fastapi.security import HTTPBearer
 from pydantic import BaseModel, Field, StrictBool, StrictInt, conlist
 
 from modules import current_user, errors, permission_config, permissions
-from modules.application import deployments, object_details
+from modules.application import deployments, events, object_details
 from modules.db import api_token_data
 
 from web_modules import app_login, audit, http_functions, route_kind, two_factor
@@ -29,6 +29,7 @@ DEPLOYMENTS = 'Deployments'
 STAGES = 'Stages and steps'
 JOBS = 'Processing service'
 TOKENS = 'API tokens'
+EVENTS = 'Events of objects'
 
 
 
@@ -236,6 +237,42 @@ def get_object(request: Request, meta_file_id: int, object_id: int):
 @route_kind.read
 def get_object_source(request: Request, meta_file_id: int, object_id: int, compare: bool=False):
     return http_functions.get_json_response(object_details.get_object_source(meta_file_id, object_id, compare=compare))
+
+
+
+@router.get('/deployments/{meta_file_id}/objects/{object_id}/events', tags=[EVENTS],
+            summary="Timeline of an object: its events, those of the deployment, and its events in the rollbacks of the deployment, newest first")
+@route_kind.read
+def get_object_events(request: Request, meta_file_id: int, object_id: int,
+                      intermediate: bool=Query(False, description="Also the statuses while a step works on the object (`saving`, `restoring`, ...)"),
+                      limit: int=Query(200), cursor: str|None=None):
+    return http_functions.get_json_response(events.get_object_timeline(meta_file_id, object_id, intermediate=intermediate, limit=limit, cursor=cursor))
+
+
+
+@router.get('/object-events', tags=[EVENTS], summary="Events of objects and deployments, newest first, with filters")
+@route_kind.read
+def list_object_events(request: Request,
+                       project: str|None=None,
+                       deployment: int|None=Query(None, description="Id of a deployment"),
+                       prod_lib: str|None=Query(None, description="Production library of the object"),
+                       name: str|None=Query(None, description="Name of the object; `ORD*`: names which start with `ORD`. Also finds the events of its deployments (e.g. approvals)"),
+                       type: str|None=None,
+                       attribute: str|None=None,
+                       event: str|None=Query(None, description="Event, several separated by commas, e.g. `status_changed,check_failed`"),
+                       level: Literal['info', 'warning', 'error']|None=None,
+                       stage: str|None=None,
+                       user: str|None=None,
+                       time_from: str|None=Query(None, alias='from', description="ISO 8601, inclusive"),
+                       time_to: str|None=Query(None, alias='to', description="ISO 8601, exclusive"),
+                       intermediate: bool=Query(True, description="false: without the statuses while a step works on the object"),
+                       limit: int=Query(deployments.DEFAULT_LIMIT, description=f"1 to {deployments.MAX_LIMIT}"),
+                       cursor: str|None=Query(None, description="`next_cursor` of the page before")):
+
+    items, next_cursor = events.list_events(limit=limit, cursor=cursor, project=project, deployment=deployment, prod_lib=prod_lib, name=name,
+                                            type=type, attribute=attribute, event=event, level=level, stage=stage, user=user,
+                                            time_from=time_from, time_to=time_to, intermediate=intermediate)
+    return page(items, next_cursor)
 
 
 

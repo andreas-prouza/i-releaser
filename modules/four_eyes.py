@@ -13,7 +13,7 @@ import hashlib
 import json
 import logging
 
-from modules import action_type, errors
+from modules import action_type, errors, object_events
 from modules.db import app_sqlite, processing_user_data
 
 
@@ -151,6 +151,7 @@ def approve(mf, stage, user: str) -> dict:
         c.execute("BEGIN IMMEDIATE")
         c.execute("UPDATE stage_approvals SET status = ? WHERE stage_id = ? AND status = ?", (INVALID, stage.id, VALID))
         c.execute("INSERT INTO stage_approvals (meta_file_id, stage_id, user, time, content_hash, status) VALUES (:meta_file_id, :stage_id, :user, :time, :content_hash, :status)", approval)
+        object_events.add_deployment_event(c, mf.id, object_events.APPROVED, stage=stage.name, message=f"Approved by {user} (four-eyes check)")
         conn.commit()
 
     processing_user_data.create_action_log(action_type.Action_type.APPROVE_STAGE, details="Approved (four-eyes check)", meta_file=mf, stage=stage)
@@ -184,6 +185,10 @@ def invalidate_if_changed(mf, reason: str, always: bool=False) -> None:
         if not rows:
             return
         conn.executemany("UPDATE stage_approvals SET status = ? WHERE id = ?", [(INVALID, row['id']) for row in rows])
+        for row in rows:
+            stage = mf.get_stage_by_id(row['stage_id'])
+            object_events.add_deployment_event(conn.cursor(), mf.id, object_events.APPROVAL_INVALID, stage=stage.name if stage else None,
+                                               level='warning', message=f"Approval no longer valid: {reason}")
         conn.commit()
 
     from modules import hooks

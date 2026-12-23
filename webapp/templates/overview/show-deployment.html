@@ -28,6 +28,19 @@
     {% include 'custom_templates/deployment_status.html' ignore missing %}
     {% for a in page.actions %}{{ button(a) }}{% endfor %}
 {% endcall %}
+{%- set links = page.rollback_links %}
+{%- if links.rollback_of or links.rollbacks %}
+<p class="ir-rollback-links ir-reason" data-rollback-links>
+    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+    {%- if links.rollback_of %}
+    Rollback of <a href="/show_details/{{ links.rollback_of.id }}">{{ links.rollback_of.project }} · Version {{ links.rollback_of.version | or_dash }}</a>{% if links.rollbacks %} ·{% endif %}
+    {%- endif %}
+    {%- if links.rollbacks %}
+    Rolled back by
+    {%- for rollback in links.rollbacks %} <a href="/show_details/{{ rollback.id }}">{{ rollback.project }} · Version {{ rollback.version | or_dash }}</a> ({{ rollback.status }}){% if not loop.last %},{% endif %}{% endfor %}
+    {%- endif %}
+</p>
+{%- endif %}
 </div>
 {% endblock %}
 
@@ -262,6 +275,17 @@
                 <section class="ir-object-section" aria-labelledby="object-dialog-steps-title">
                     <h3 id="object-dialog-steps-title">Steps which name this object</h3>
                     <div id="object-dialog-steps"><p class="ir-reason mb-0">Loading …</p></div>
+                </section>
+                <section class="ir-object-section" aria-labelledby="object-dialog-events-title">
+                    <h3 id="object-dialog-events-title">Events</h3>
+                    <div class="ir-object-buttons">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="object-dialog-intermediate">
+                            <label class="form-check-label" for="object-dialog-intermediate">Statuses while a step works on it</label>
+                        </div>
+                        <a class="btn btn-sm btn-outline-secondary" id="object-dialog-all-events" href="/events"><i class="bi bi-clock-history" aria-hidden="true"></i> In all deployments</a>
+                    </div>
+                    <div id="object-dialog-events"><p class="ir-reason mb-0">Loading …</p></div>
                 </section>
             </div>
             <div class="modal-footer">

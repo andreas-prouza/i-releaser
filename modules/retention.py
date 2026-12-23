@@ -73,17 +73,26 @@ def archive(deployment: dict) -> str:
     os.makedirs(directory, exist_ok=True)
     path = os.path.join(directory, f"{deployment['version']}-{deployment['id']}.tar.gz")
 
+    # Its events of objects (docs/features/object-events.md), oldest first
+    with app_sqlite.get_db_connection() as conn:
+        events = [dict(row) for row in conn.execute("SELECT * FROM object_events WHERE meta_file_id = ? ORDER BY id", (deployment['id'],))]
+
     tmp_json = f"{path}.json.tmp"
+    tmp_events = f"{path}.events.tmp"
     with open(tmp_json, 'w', encoding='utf-8') as f:
         f.write(data)
+    with open(tmp_events, 'w', encoding='utf-8') as f:
+        f.write(json.dumps(events, ensure_ascii=False, indent=2))
 
     try:
         with tarfile.open(path, 'w:gz') as tar:
             tar.add(tmp_json, arcname='deployment.json')
+            tar.add(tmp_events, arcname='events.json')
             if deployment['meta_dir'] and _is_meta_dir(deployment['meta_dir']) and os.path.isdir(deployment['meta_dir']):
                 tar.add(deployment['meta_dir'], arcname='meta')
     finally:
         os.remove(tmp_json)
+        os.remove(tmp_events)
 
     return path
 
@@ -108,7 +117,7 @@ def remove(deployment: dict) -> None:
         c.execute("BEGIN IMMEDIATE")
         c.execute(f"{_STEPS} DELETE FROM action_run_history WHERE action_id IN (SELECT id FROM tree)", params)
         c.execute(f"{_STEPS} DELETE FROM actions WHERE id IN (SELECT id FROM tree)", params)
-        for table in ['notifications', 'stage_approvals', 'stages', 'deploy_objects', 'run_history', 'processing_users', 'processing_jobs', 'workflow_definitions']:
+        for table in ['notifications', 'stage_approvals', 'object_events', 'stages', 'deploy_objects', 'run_history', 'processing_users', 'processing_jobs', 'workflow_definitions']:
             c.execute(f"DELETE FROM {table} WHERE meta_file_id = :id", params)
         c.execute("DELETE FROM meta_files WHERE id = :id", params)
         conn.commit()

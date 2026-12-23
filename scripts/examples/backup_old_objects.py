@@ -36,7 +36,7 @@ def backup_objects_on_target(meta_file: mf.Meta_File, stage_obj: s.Stage, action
             # Large tables of the DB deployment are kept in the backup library by the cut-over, instead of saving them
             if db_objects.is_db_deployment_object(meta_file, obj):
                 continue
-            obj_name = obj.name.replace('$', '\\$')
+            obj_name = obj.name  # QSYS commands reach `cl` unchanged: no escaping (docs/scripts.md)
             obj_type = object_type_map.get(f"{obj.attribute}.{obj.type}", obj.type)
             if obj_type == 'obj':
                 obj_type = obj.attribute

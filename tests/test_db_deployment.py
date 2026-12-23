@@ -1845,6 +1845,24 @@ class TestExampleScripts(unittest.TestCase):
         self.assertIn('(*INCLUDE $prog *pgm)', self.get_commands('RSTLIB'))
 
 
+    def test_save_and_backup_dont_escape_names(self):
+
+        self.objects[2].name = '$prog'
+        self.stage.clear_files = True
+        self.objects.add_object(do.Deploy_Object(level=1, prod_lib='prodlib', lib='devlib', name='$ordpf', type='file', attribute='pf', properties={}))
+        self.objects.add_object(do.Deploy_Object(level=1, prod_lib='prodlib', lib='devlib', name='$ordsrc', type='file', attribute='pf', source='qddssrc/ordpf.pf', properties={}))
+
+        self.set_replaced()
+        save = load_example_script('save_objects')
+        save.save_objects_to_savf(self.meta_file, self.stage, self.action)
+        save.save_sources_to_savf(self.meta_file, self.stage, self.action)
+        load_example_script('backup_old_objects').backup_objects_on_target(self.meta_file, self.stage, self.action)
+
+        self.assertNotIn('\\', ' '.join(self.commands))
+        self.assertIn('(*INCLUDE $prog *pgm)', self.get_commands('SAVLIB'))
+        self.assertIn('CLRPFM devlib/$ordpf', self.get_commands('CLRPFM'))
+
+
 
 def da_list():
     from modules import deploy_action

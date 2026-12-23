@@ -793,6 +793,44 @@ def object_details(client, deployment: int, object_id: int, path: str='') -> tup
 
 
 
+def test_object_events(server, boss):
+    """Web API v2 of docs/features/object-events.md: the timeline of an object and the list with filters"""
+
+    from test_web_pages import add_objects
+
+    deployment = fresh(boss, 'seq_wf')
+    try:
+        add_objects(server, deployment, [(1, 'evorders', 'new'), (1, 'evcust', 'new')])
+        objects = objects_by_name(boss, deployment)
+
+        status, _, text = boss.request('PATCH', f"/api/v2/deployments/{deployment}/objects",
+                                       body={'objects': [{'lib': 'devlib', 'name': 'evorders', 'type': 'file'}], 'ready': False})
+        assert status == 200, text
+
+        status, _, text = boss.get(f"/api/v2/deployments/{deployment}/objects/{objects['evorders']['id']}/events")
+        assert status == 200, text
+        timeline = json.loads(text)
+        assert [(i['event'], i['old_value'], i['new_value'], i['user']) for i in timeline['items']] == [('ready_changed', 'true', 'false', 'BOSS')]
+        assert timeline['rollback_of'] is None and timeline['rollbacks'] == []
+
+        # The other object has no event
+        assert json.loads(boss.get(f"/api/v2/deployments/{deployment}/objects/{objects['evcust']['id']}/events")[2])['items'] == []
+
+        status, _, text = boss.get(f"/api/v2/object-events?name=EVORD*&event=ready_changed&deployment={deployment}")
+        assert status == 200, text
+        listed = json.loads(text)
+        assert [(i['name'], i['project'], i['version'] is not None) for i in listed['items']] == [('evorders', 'seq', True)]
+        assert listed['next_cursor'] is None
+
+        assert boss.get("/api/v2/object-events?from=yesterday")[0] == 422
+        assert boss.get("/api/v2/object-events?level=fatal")[0] == 422
+        assert boss.get(f"/api/v2/deployments/{deployment}/objects/999999/events")[0] == 404
+        assert server.client(None).get("/api/v2/object-events")[0] == 401
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
 def test_object_details(server, boss):
 
     import sqlite3

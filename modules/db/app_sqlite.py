@@ -12,7 +12,7 @@ from modules.db import app_info_data
 DB_FILE = os.path.abspath(constants.C_APP_DB_FILE)
 
 # Number of database updates (see get_updates). Stored in the database as `PRAGMA user_version`.
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 # Seconds to wait for a write lock of another process
 DB_TIMEOUT = 30
@@ -51,6 +51,10 @@ COMPOSITE_INDEXES = [
     ('idx_workflow_definitions_name', 'workflow_definitions', ['name']),
     ('idx_meta_files_status', 'meta_files', ['status']),
     ('idx_deploy_objects_object', 'deploy_objects', ['prod_lib', 'name', 'type', 'attribute']),
+    ('idx_object_events_meta_file_id', 'object_events', ['meta_file_id']),
+    ('idx_object_events_object', 'object_events', ['name', 'prod_lib', 'type']),
+    ('idx_object_events_time', 'object_events', ['time']),
+    ('idx_object_events_event', 'object_events', ['event']),
 ]
 
 
@@ -183,6 +187,8 @@ def create_tables(db_path=DB_FILE):
                 -- The values of the custom data, not compressed, for the search (modules/db/search_text.py)
                 search_text TEXT,
                 parallel_deployment_execution_allowed BOOLEAN,
+                -- The deployment which this one rolls back (docs/features/object-events.md, requirement 5)
+                rollback_of INTEGER,
                 FOREIGN KEY (deploy_version_id) REFERENCES deploy_versions (id)
             )
         ''')
@@ -425,6 +431,30 @@ def create_tables(db_path=DB_FILE):
         ''')
         c.execute("CREATE INDEX IF NOT EXISTS idx_notifications_status ON notifications (status, next_attempt_at)")
 
+        # Events of objects and deployments (docs/features/object-events.md). A new table: created here, no update needed
+        c.execute('''
+            CREATE TABLE IF NOT EXISTS object_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                time TEXT NOT NULL, -- UTC, ISO 8601
+                meta_file_id INTEGER NOT NULL,
+                deploy_object_id INTEGER, -- NULL: an event of the deployment
+                prod_lib TEXT, -- the object, also after the row of the object is gone (the object list imported again)
+                name TEXT,
+                type TEXT,
+                attribute TEXT,
+                stage TEXT,
+                step TEXT,
+                event TEXT NOT NULL,
+                level TEXT NOT NULL, -- info, warning, error
+                old_value TEXT,
+                new_value TEXT,
+                user TEXT,
+                message TEXT,
+                details TEXT, -- JSON
+                FOREIGN KEY (meta_file_id) REFERENCES meta_files (id)
+            )
+        ''')
+
         for table, column in INDEXED_COLUMNS:
             c.execute(f"CREATE INDEX IF NOT EXISTS idx_{table}_{column} ON {table} ({column})")
 
@@ -447,7 +477,7 @@ def create_tables(db_path=DB_FILE):
 def get_updates() -> list[tuple]:
     """All updates of the database as (schema version after the update, function), in the order they have to be run"""
 
-    from modules.db.updates import v_2_0_1, v_2_0_2, v_2_0_3, v_3_1_0, v_4_1_0, v_4_2_0
+    from modules.db.updates import v_2_0_1, v_2_0_2, v_2_0_3, v_3_1_0, v_4_1_0, v_4_2_0, v_4_3_0
 
     return [
         (1, v_2_0_1.add_compression),
@@ -459,6 +489,7 @@ def get_updates() -> list[tuple]:
         (7, v_3_1_0.add_parallel_options),
         (8, v_4_1_0.add_job_run_at),
         (9, v_4_2_0.add_search_text),
+        (10, v_4_3_0.add_rollback_of),
     ]
 
 

@@ -145,6 +145,34 @@ def restore_objects(meta_file, stage_obj, action) -> None:
 * The sub-steps of a script don't affect the group of the stage, also if a script step itself runs in parallel. All parts of a script share the same group, no matter how many `IBM_i_commands` objects it creates.
 
 
+### Events of objects
+
+i-Releaser records when an object gets a status, is included or excluded, or gets another level or properties ([events of objects](features/object-events.md)). A script adds its own, e.g. what a check found:
+
+```python
+from modules import object_events
+
+def check_file_changes(meta_file, stage_obj, action):
+    for obj in meta_file.deploy_objects:
+        ...
+        if shorter:
+            object_events.add(meta_file, obj, 'check_failed', stage=stage_obj, level='error', message=f"Column {column} gets shorter")
+    # An event of the whole deployment: without an object
+    object_events.add(meta_file, None, 'check_passed', stage=stage_obj, message='No column is removed or gets shorter')
+```
+
+| Parameter | |
+|---|---|
+| `obj` | An object of the deployment (with id: after `meta_file.add_deploy_object`), `None` for the deployment |
+| `event` | Name: lower case letters, digits and `_`, at most 40 characters. Your own names appear in the filter of the page `Events` once they have been recorded |
+| `stage` | The stage or its name; without it the stage which runs now (if it's a stage of this deployment) |
+| `level` | `info` (default), `warning` or `error` |
+| `message` | Text of the timeline, at most 2,000 characters (longer ones are cut) |
+| `details` | Any JSON, at most 16 KB. No passwords or other secrets: every user who may read the deployment sees them |
+
+The event is written at once, not with the next save of the deployment. An invalid name, level or details raise `object_events.Object_Event_Exception`: the step fails.
+
+
 ## Example scripts
 
 `setup3.13.sh` copies them from `scripts/examples/` to `scripts/`. Their step actions are in `etc/examples/default_step_action.json`.
@@ -164,10 +192,27 @@ They are examples: check and adapt them to your system before you use them.
 | `target-prepare` | `target_prepare.init_deployment` | Creates the backup and remote deployment libraries and save files on the target |
 | `backup-old-objects` | `backup_old_objects.backup_objects_on_target` | Saves the objects which are going to be replaced into the backup library |
 | `perform-deployment` | `target_deployment.restore_objects_on_target` | Restores the objects with `RSTLIB`. Leaves out the tables which have been replaced by a [DB deployment](db-deployment.md), and fails if its cut-over hasn't been done yet. |
+| `rollback-get-objects` | `rollback.get_objects_from_origin` | [Rollback](#rollback): adds the deployed objects of the deployment in the custom data (`project`, `version`) as new objects of the rollback. The original isn't changed. |
+| `rollback-restore` | `rollback.restore_objects` | [Rollback](#rollback): restores each library from the backup save file of the original (`RSTLIB`), objects which aren't ready are left out |
 | `db-prepare`, `db-copy`, `db-cutover`, `db-cleanup` | `db_deployment.*` | [DB deployment](db-deployment.md) |
 | `jira_successful` (optional) | `jira.report_stage` | [Jira integration](jira.md#as-a-processing-step) |
 
 `jira.on_event` is a [hook](#hooks) for the Jira integration.
+
+### Rollback
+
+The workflow `rollback_deployment` ([template](../etc/examples/workflows/rollback_deployment.json)) undoes a deployment with the backup which `backup-old-objects` made before the objects were replaced. The [button on the deployment page](#scripts-of-custom-templates) starts it with `project` and `version` of the deployment.
+
+1. `START` (`rollback-get-objects`): the rollback gets the objects of the original which were deployed (`restored`, `finished`) as its own objects. Exclude the ones which should stay.
+2. `ROLLBACK` (`rollback-restore`): restores each production library from the save file in the backup library of the original (`b` + id of the deployment). It runs on the system where the backup is (`host`, `execute_remote`).
+
+* Objects which were new in the original deployment aren't in the backup: they stay.
+* Tables of the [DB deployment](db-deployment.md) aren't rolled back (warning): the old table is in the backup library of the original.
+* Refused: a running deployment, a rollback, a deployment without deployed objects.
+* The history and the [events](features/object-events.md) of the original show when the rollback started and finished (or failed). `meta_file.set_rollback_of(original)` links the two deployments: their pages link each other, and the timeline of an object of the original shows its events in the rollback.
+* A rollback replaces objects in production: give `run` of `ROLLBACK` only to the people who may do this, or add the [four-eyes check](permissions.md#four-eyes-check) (`"four_eyes_check": true`).
+
+An old `scripts/rollback.py` of an installation (the template until July 2026) changes the objects of the original deployment ([details](bugfixes/rollback-example-changes-original.md)): replace it with `scripts/examples/rollback.py`.
 
 
 ## Hooks

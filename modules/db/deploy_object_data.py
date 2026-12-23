@@ -1,7 +1,7 @@
 import json, logging
 import sqlite3
 from modules.db import actions_data, app_sqlite
-from modules import deploy_object as do
+from modules import deploy_object as do, object_events
 
 
 def create_deploy_object(meta_file_id: int, level: int|None=None, lib: str|None=None, prod_lib: str|None=None, name: str|None=None, type: str|None=None, attribute: str|None=None, source: str|None=None, source_only: bool=False, object: do.Deploy_Object|None=None) -> do.Deploy_Object:
@@ -31,6 +31,8 @@ def _insert_deploy_object(c: sqlite3.Cursor, meta_file_id: int, deploy_object: d
 
     deploy_object.id = c.lastrowid
     deploy_object.meta_file_id = meta_file_id
+
+    object_events.record_added(c, deploy_object)
 
 
 
@@ -218,7 +220,10 @@ def _get_values(deploy_object: do.Deploy_Object) -> dict:
 
 def _save_deploy_object(deploy_object: do.Deploy_Object, cursor: sqlite3.Cursor, meta_dir: str|None=None):
 
-    deploy_object.saved_values = app_sqlite.update_changes(cursor, 'deploy_objects', deploy_object.id, _get_values(deploy_object), deploy_object.saved_values)
+    values = _get_values(deploy_object)
+    # In the same transaction: the events are written exactly when the change is (docs/features/object-events.md)
+    object_events.record_changes(cursor, deploy_object, deploy_object.saved_values, values)
+    deploy_object.saved_values = app_sqlite.update_changes(cursor, 'deploy_objects', deploy_object.id, values, deploy_object.saved_values)
     logging.debug(f"Saved deploy object {deploy_object.id}: {deploy_object.lib}/{deploy_object.name} ({deploy_object.type})")
 
     for action in deploy_object.actions:

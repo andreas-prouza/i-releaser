@@ -67,6 +67,18 @@
     "check_error": true
   },
   {
+    "processing_step": "rollback-get-objects",
+    "environment": "SCRIPT",
+    "execute": "rollback.get_objects_from_origin",
+    "check_error": true
+  },
+  {
+    "processing_step": "rollback-restore",
+    "environment": "SCRIPT",
+    "execute": "rollback.restore_objects",
+    "check_error": true
+  },
+  {
     "processing_step": "db-prepare",
     "environment": "SCRIPT",
     "execute": "db_deployment.prepare_tables",

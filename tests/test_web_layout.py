@@ -83,6 +83,7 @@ def get_pages(deployment: int, log: str) -> dict:
     return {
         '/': ('Deployments · seq · i-Releaser', 'deployments'),
         '/list-objects': ('Objects · i-Releaser', 'objects'),
+        '/events': ('Events · i-Releaser', 'events'),
         '/workflows': ('Workflows · i-Releaser', 'workflows'),
         '/settings': ('System · Administration · i-Releaser', 'settings'),
         '/user': ('My account · i-Releaser', 'user'),
@@ -210,11 +211,11 @@ def test_links_have_no_sidebar_parameter():
 def test_settings_and_logs_only_for_admins(server, deployment, log):
 
     _, page, _ = get_page(server.client('boss'), '/')
-    assert page.nav_entries == ['deployments', 'objects', 'workflows', 'settings', 'logs', 'user', 'logout']
+    assert page.nav_entries == ['deployments', 'objects', 'events', 'workflows', 'settings', 'logs', 'user', 'logout']
 
     for user in ['intern', 'runner']:
         _, page, text = get_page(server.client(user), '/')
-        assert page.nav_entries == ['deployments', 'objects', 'workflows', 'user', 'logout'], user
+        assert page.nav_entries == ['deployments', 'objects', 'events', 'workflows', 'user', 'logout'], user
         assert f"/log/{log}" not in text
 
 

@@ -2,6 +2,8 @@ import asyncio
 import copy, logging, os, json, time
 from typing import List
 
+import urllib.parse
+
 from fastapi import Body, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response, StreamingResponse
@@ -14,7 +16,7 @@ from modules import current_user, errors, files, permissions, version
 from modules import deploy_version, meta_file
 from modules import workflow, processing_service, processing_settings, json_path
 from modules.db import api_token_data, meta_file_data, meta_file_history_data, run_history_data, deploy_object_data, deployment_list_data, login_failure_data, user_mfa_data
-from modules import notifications, retention, totp, web_settings
+from modules import notifications, object_events, retention, totp, web_settings
 from modules.application import deployments, object_details
 
 from web_modules import http_functions, route_kind, server_sessions
@@ -183,6 +185,34 @@ def list_objects(request: Request):
 
 
 @route_kind.read
+def list_events(request: Request):
+    """The page Events (docs/features/object-events.md); the rows come page by page from GET /api/v2/object-events"""
+
+    from modules.application import events
+
+    filters = {'project': get_readable_projects(), 'event': events.get_event_names(), 'level': object_events.LEVELS}
+    return http_functions.get_html_response(request, 'overview/list-events.html', sidebar=get_sidebar_data(request), filters=filters)
+
+
+
+@route_kind.read
+def download_events(request: Request, project: str|None=None, deployment: int|None=None, prod_lib: str|None=None, name: str|None=None,
+                    type: str|None=None, attribute: str|None=None, event: str|None=None, level: str|None=None, stage: str|None=None,
+                    user: str|None=None, intermediate: bool=True):
+    """The events of the filters of the page as CSV (at most events.MAX_EXPORT)"""
+
+    from modules.application import events
+
+    # `from` and `to` are keywords of Python
+    params = request.query_params
+    text = events.export_csv(project=project, deployment=deployment, prod_lib=prod_lib, name=name, type=type, attribute=attribute, event=event,
+                             level=level, stage=stage, user=user, time_from=params.get('from'), time_to=params.get('to'), intermediate=intermediate)
+
+    return Response(content=text, media_type='text/csv; charset=utf-8', headers={'Content-Disposition': 'attachment; filename="i-releaser-events.csv"'})
+
+
+
+@route_kind.read
 def get_deploy_objects(request: Request, search: str='', filter: str='', sort: str='', order: str='desc', offset: int=0, limit: int=25):
     """One page of the object list: {total, rows}. `filter`: JSON {column: value} of the filters of the table"""
 
@@ -204,7 +234,10 @@ def object_history(request: Request, project: str, prod_lib: str, name: str, typ
 
     rows = deployment_list_data.get_object_history(project, prod_lib, name, type, attribute, workflows=get_readable_workflow_names())
 
-    return http_functions.get_html_response(request, 'overview/object-history.html', rows=rows,
+    # The events of the object in all deployments (docs/features/object-events.md)
+    events_url = '/events?' + urllib.parse.urlencode({'project': project, 'prod_lib': prod_lib, 'name': name, 'type': type, 'attribute': attribute})
+
+    return http_functions.get_html_response(request, 'overview/object-history.html', rows=rows, events_url=events_url,
                                             title=f"{name}.{type} ({attribute}) in {prod_lib}")
 
 

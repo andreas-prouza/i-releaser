@@ -142,6 +142,8 @@ app.add_api_route('/list-objects', routes.list_objects, methods=['GET', 'POST'])
 app.add_api_route('/api/deploy_object_lifecycle/{project}/{prod_lib}/{name}/{type}/{attribute}', routes.deploy_object_lifecycle, methods=['GET'])
 app.add_api_route('/api/deploy_objects', routes.get_deploy_objects, methods=['GET'])
 app.add_api_route('/list-objects/history', routes.object_history, methods=['GET'])
+app.add_api_route('/events', routes.list_events, methods=['GET'])
+app.add_api_route('/events.csv', routes.download_events, methods=['GET'])
 
 app.add_api_route('/api/list_deployments/{project}', routes.list_deployments, methods=['GET', 'POST'])
 

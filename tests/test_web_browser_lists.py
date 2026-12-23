@@ -83,7 +83,10 @@ def test_page_through_and_search_objects(server, browser_context, boss):
 
         page.locator('#objects tbody [data-action="object-history"]').first.click()
         page.wait_for_selector('#object-history.show')
-        assert page.locator('#object-history-body a').first.get_attribute('href') == f"/show_details/{deployment}"
+        assert page.locator('#object-history-body table a').first.get_attribute('href') == f"/show_details/{deployment}"
+        # The events of the object in all deployments (docs/features/object-events.md)
+        events = page.locator('#object-history-body a', has_text='Events of this object').get_attribute('href')
+        assert events.startswith('/events?') and 'name=item05' in events and 'prod_lib=prodlib' in events
 
         watch.assert_clean()
     finally:

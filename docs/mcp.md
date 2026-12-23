@@ -90,6 +90,7 @@ All tools only read.
 | `get_compile_list` | The compile list of a deployment, page by page |
 | `search_objects` | Objects of all deployments, with their last deployment |
 | `get_object_lifecycle` | All deployments of an object |
+| `list_object_events` | [Events of objects](features/object-events.md), newest first, page by page. Filters as on the page `Events`: `name` (`ORD*`), `prod_lib`, `type`, `attribute`, `project`, `deployment`, `event`, `level`, `stage`, `user`, `time_from`, `time_to` (ISO 8601), `intermediate` |
 | `health` | The [health check](features/health-check.md) with its details |
 
 The answers are the same as those of the [Web API v2](webapi.md), only shorter where noted.

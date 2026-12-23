@@ -1,6 +1,7 @@
-{#- GET /list-objects/history: the deployments of an object, a part of the object list. Context: rows, title -#}
+{#- GET /list-objects/history: the deployments of an object, a part of the object list. Context: rows, title, events_url -#}
 {% from 'components/ui.html' import status_pill, empty_state %}
 <div class="ir-object-history" data-title="{{ title }}">
+    <p class="mb-2"><a class="btn btn-sm btn-outline-secondary" href="{{ events_url }}"><i class="bi bi-clock-history" aria-hidden="true"></i> Events of this object</a></p>
     {%- if rows %}
     <div class="table-responsive">
         <table class="table table-sm">

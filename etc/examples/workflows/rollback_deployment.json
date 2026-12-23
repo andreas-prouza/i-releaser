@@ -1,0 +1,29 @@
+{
+  "name": "rollback_deployment",
+  "default_project": "rollback",
+  "parallel_deployment_execution_allowed": true,
+  "create_fields": ["$.project", "$.version"],
+  "stages": [
+    {
+      "name": "START",
+      "description": "Takes the deployed objects of the deployment to roll back",
+      "next_stages": ["ROLLBACK"],
+      "host": "localhost",
+      "processing_steps": ["pre", "rollback-get-objects"],
+      "execute_remote": false
+    },
+    {
+      "name": "ROLLBACK",
+      "description": "Restores the objects from the backup of the deployment",
+      "next_stages": ["END"],
+      "host": "test400",
+      "remote_dir": "/home/deploy/target",
+      "processing_steps": ["pre", "rollback-restore", "post"],
+      "execute_remote": true
+    },
+    {
+      "name": "END",
+      "description": "Finished"
+    }
+  ]
+}

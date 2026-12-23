@@ -1,14 +1,17 @@
 /*
  * The dialog of an object of the deployment page (docs/features/object-details-in-web-app.md,
  * docs/features/object-properties-in-web-app.md): details, the library in each stage, properties, source (and its
- * changes since the previous deployment), the steps which name the object. Edit: level and properties.
+ * changes since the previous deployment), the steps which name the object, its events (docs/features/object-events.md).
+ * Edit: level and properties.
  *
- * Details and properties come from the row of the objects table, the rest from GET /api/v2/deployments/{id}/objects/{object_id}.
+ * Details and properties come from the row of the objects table, the rest from GET /api/v2/deployments/{id}/objects/{object_id}
+ * and .../events.
  * All values are set with textContent.
  */
 import { get_json, patch_json } from '../app/api.js';
 import { confirm_action, show_error, toast } from '../app/dialogs.js';
 import { element } from '../app/dom.js';
+import { event_rows, events_table } from '../app/object-events.js';
 
 
 // Set by the DB deployment: shown, never edited (modules/db_deployment/objects.py C_PROPERTY)
@@ -318,10 +321,87 @@ function show_source(meta_file_id, row, details) {
 }
 
 
+//------------------------------------------------------------------------------
+// Events: the timeline of the object (docs/features/object-events.md)
+//------------------------------------------------------------------------------
+
+const EVENT_COLUMNS = ['time', 'stage', 'event', 'what', 'user'];
+const EVENT_PAGE = 50;
+
+
+function rollback_note(timeline) {
+    const links = timeline.rollbacks.map((rollback) =>
+        element('a', `${rollback.project} ${rollback.version ?? rollback.id} (${rollback.status})`, {href: `/show_details/${encodeURIComponent(rollback.id)}`}));
+    if (links.length === 0) {
+        return null;
+    }
+    const note = element('p', 'Rolled back by ', {class: 'ir-reason mb-2'});
+    links.forEach((link, index) => note.append(...(index > 0 ? [document.createTextNode(', '), link] : [link])));
+    note.append(document.createTextNode('. Its events of this object are marked.'));
+    return note;
+}
+
+
+async function load_events(meta_file_id, row, cursor = null) {
+
+    const object = current;
+    const box = document.getElementById('object-dialog-events');
+    const intermediate = document.getElementById('object-dialog-intermediate').checked;
+    const params = new URLSearchParams({intermediate: String(intermediate), limit: String(EVENT_PAGE)});
+    if (cursor) {
+        params.set('cursor', cursor);
+    }
+
+    let timeline;
+    try {
+        timeline = await get_json(`${object_url(meta_file_id, row)}/events?${params}`);
+    } catch (error) {
+        if (object === current && error.status !== 401) {
+            box.replaceChildren(element('p', error.message, {class: 'ir-reason mb-0'}));
+        }
+        return;
+    }
+    if (object !== current) {
+        return;
+    }
+
+    let table = box.querySelector('table');
+    if (!cursor) {
+        if (timeline.items.length === 0) {
+            box.replaceChildren(element('p', 'No events (yet)', {class: 'ir-reason mb-0'}));
+            return;
+        }
+        table = events_table(EVENT_COLUMNS);
+        box.replaceChildren(...[rollback_note(timeline), table].filter(Boolean));
+    }
+    table.tBodies[0].append(...event_rows(timeline.items, EVENT_COLUMNS));
+
+    box.querySelector('.ir-events-more')?.remove();
+    if (timeline.next_cursor) {
+        const more = element('button', 'Show more', {type: 'button', class: 'btn btn-sm btn-outline-secondary ir-events-more'});
+        more.addEventListener('click', () => load_events(meta_file_id, row, timeline.next_cursor));
+        box.append(more);
+    }
+}
+
+
+function show_events(meta_file_id, row) {
+
+    const all = document.getElementById('object-dialog-all-events');
+    all.href = `/events?${new URLSearchParams({prod_lib: row.prod_lib, name: row.name, type: row.type, attribute: row.attribute})}`;
+
+    const intermediate = document.getElementById('object-dialog-intermediate');
+    intermediate.onchange = () => load_events(meta_file_id, row);
+    load_events(meta_file_id, row);
+}
+
+
+
 function reset_loaded_parts() {
     const loading = () => element('p', 'Loading …', {class: 'ir-reason mb-0'});
     document.getElementById('object-dialog-targets').replaceChildren(loading());
     document.getElementById('object-dialog-steps').replaceChildren(loading());
+    document.getElementById('object-dialog-events').replaceChildren(loading());
     document.getElementById('object-dialog-source-buttons').hidden = true;
     document.getElementById('object-dialog-compare').hidden = true;
     const pre = document.getElementById('object-dialog-source');
@@ -380,4 +460,5 @@ export function show_object(meta_file_id, row, options = {}) {
 
     bootstrap.Modal.getOrCreateInstance(dialog_element()).show();
     load_details(meta_file_id, row, options);
+    show_events(meta_file_id, row);
 }
