@@ -57,6 +57,7 @@ On IBM i, a full IFS or a large database makes the web app slow or stop. Lists (
 * Log files: not `RotatingFileHandler`, because several processes write the same file (gunicorn workers, job processes). They are rotated when the web app or the processing service starts (`modules/log_rotation.py`, `C_LOG_MAX_MB`, `C_LOG_BACKUPS`), by the templates of `logger_config.py`. Existing installations add the lines of the template to their `logger_config.py`.
 * The finished jobs of deployments which are kept stay (they are few and belong to the deployment page).
 * The [notifications](notifications.md) of a removed deployment are removed with it; sent and failed notifications after 30 days (2026-11-24).
+* The [events of objects](object-events.md) of a removed deployment are removed with it; the archive contains them as `events.json` (2026-12-23).
 * `VACUUM` is not run; after a removal the WAL file is truncated (`PRAGMA wal_checkpoint(TRUNCATE)`).
 
 

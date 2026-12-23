@@ -9,7 +9,7 @@ import time
 from io import StringIO
 
 from etc import constants
-from modules import meta_file, output_capture, parallel_steps, placeholders, processing_job, scripts_loader
+from modules import meta_file, object_events, output_capture, parallel_steps, placeholders, processing_job, scripts_loader
 from modules import deploy_action as da
 from modules import run_history
 from modules import stages as s
@@ -117,6 +117,14 @@ class IBM_i_commands:
 
 
     def _run_action(self, stage: s.Stage, action: da.Deploy_Action, continue_run=True):
+
+        # Events of objects which the step changes get its stage and step (docs/features/object-events.md)
+        with object_events.running_step(getattr(self.meta_file, 'id', None), getattr(stage, 'name', None), action.processing_step):
+            self._run_step(stage, action, continue_run)
+
+
+
+    def _run_step(self, stage: s.Stage, action: da.Deploy_Action, continue_run=True):
 
         executions = {
           da.Command_Type.QSYS: self.run_qsys_cmd,

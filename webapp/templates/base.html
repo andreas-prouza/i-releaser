@@ -3,7 +3,7 @@
 
   Blocks, also for custom routes (docs/scripts.md#own-pages):
     title          name of the page for the browser tab: "<title> · i-Releaser"
-    nav_active     the entry of the navigation: deployments, objects, workflows, settings, permissions, logs, user
+    nav_active     the entry of the navigation: deployments, objects, events, workflows, settings, permissions, logs, user
     page_header    breadcrumb, the <h1> and the actions: macro page_header of components/ui.html
     css            more stylesheets
     content        the content of the page
@@ -68,6 +68,7 @@
             <ul class="app-nav-list">
                 {{ nav_link('deployments', '/', 'rocket-takeoff', 'Deployments') }}
                 {{ nav_link('objects', '/list-objects', 'boxes', 'Objects') }}
+                {{ nav_link('events', '/events', 'clock-history', 'Events') }}
                 {{ nav_link('workflows', '/workflows', 'diagram-3', 'Workflows') }}
             </ul>
 

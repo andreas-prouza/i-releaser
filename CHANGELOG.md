@@ -1,3 +1,18 @@
+# 4.3.0
+
+* [Events of objects](docs/features/object-events.md): what happened to an object and when. Each saved status change (also `saving`, `restoring`, ...), `ready`, level and properties of an object are recorded with stage, step, user and time; approvals of the four-eyes check too. Scripts record their own events with `object_events.add` (e.g. a finding of a check for one object, [how](docs/scripts.md#events-of-objects)). The object dialog of the deployment page shows the timeline of the object, the new page `Events` all events with filters (object, `ORD*`, event, level, stage, user, time) and an export as CSV
+* Web API v2: `GET /api/v2/object-events` and `GET /api/v2/deployments/{id}/objects/{object_id}/events` ([details](docs/webapi.md#events-of-objects)); MCP server: tool `list_object_events`
+* Rollback: a rollback knows its original deployment (`meta_file.set_rollback_of`). The deployment page shows `Rolled back by …` and `Rollback of …`, the timeline of an object in the original shows its events in the rollback
+* Template for a rollback: `scripts/examples/rollback.py` and the workflow `etc/examples/workflows/rollback_deployment.json` with the steps `rollback-get-objects` and `rollback-restore`. They restore the objects from the backup of the original deployment with `RSTLIB` ([how](docs/scripts.md#rollback), [details](docs/bugfixes/rollback-example-changes-original.md))
+* Example scripts `save_objects.py` and `backup_old_objects.py`: an object with `$` in its name was saved and backed up as `\$NAME`, so it was missing in the save file ([details](docs/bugfixes/example-scripts-escape-dollar.md))
+* Data retention: the events of a removed deployment are removed with it; the archive contains them (`events.json`)
+
+## Before you update to 4.3.0
+
+* The database update adds the table `object_events` and the column `meta_files.rollback_of`. Deployments made before keep their history, but have no events
+* If you use the example scripts `save_objects.py` or `backup_old_objects.py` in `scripts/`: copy them again from `scripts/examples/` (objects with `$` in their name)
+* An old `scripts/rollback.py` (the template until July 2026) changes the objects of the original deployment: they get the status of the rollback, and the rollback has no objects of its own. Replace it with `scripts/examples/rollback.py`, add the two steps of `etc/examples/default_step_action.json` to `etc/default_step_action.json` and adapt the workflow. Your own rollback script: call `meta_file.set_rollback_of(original)` to get the links and events
+
 # 4.2.1
 
 * DB deployment, **data loss**: a row could get the ID of a deleted row. Affected are tables with an identity column `GENERATED ALWAYS` which reuse deleted records, if rows were deleted and inserted between `db-prepare` and `db-cutover` ([details](docs/bugfixes/db-deployment-wrong-ids.md))

@@ -89,7 +89,7 @@ def save_objects_to_savf(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da
             if db_objects.is_db_deployment_object(meta_file, obj):
                 continue
 
-            obj_name = obj.name.replace('$', '\\$')
+            obj_name = obj.name  # QSYS commands reach `cl` unchanged: no escaping (docs/scripts.md)
             obj_type = object_type_map.get(f"{obj.attribute}.{obj.type}", obj.type)
             if obj_type == 'obj':
                 obj_type = obj.attribute
@@ -168,7 +168,7 @@ def save_sources_to_savf(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da
                 logging.info(f"Only source {obj.source} detected, skip adding build commands")
                 continue
 
-            obj_name = obj.name.replace('$', '\\$')
+            obj_name = obj.name  # QSYS commands reach `cl` unchanged: no escaping (docs/scripts.md)
             includes += f" (*INCLUDE {obj_name} *{obj.type})"
 
             if (

@@ -12,6 +12,7 @@ from modules import current_user, four_eyes, meta_file, permissions, permission_
 from modules.db import processing_job_data, processing_user_data
 from modules.job_status import Status as Job_Status
 from modules.meta_file_status import Meta_file_status
+from modules.application import events
 
 from web_modules import stage_flow, sub_steps
 from web_modules.status_view import get_status_view
@@ -613,6 +614,8 @@ def get_page(mf: meta_file.Meta_File) -> dict:
     return {
         'meta_file_id': mf.id,
         'actions': get_header_actions(mf, editable_fields),
+        # docs/features/object-events.md, requirement 5
+        'rollback_links': events.get_rollback_links(mf.id),
         'attention': get_attention(mf, flow, queued),
         'flow': flow,
         'progress': {'finished': finished, 'total': total, 'percent': round(finished * 100 / total) if total else 0},

@@ -26,7 +26,7 @@ EXAMPLE = {
 }
 
 READ_TOOLS = ['list_projects', 'list_workflows', 'list_deployments', 'get_deployment', 'get_history', 'get_jobs', 'get_step_log', 'get_object',
-              'get_object_source', 'get_compile_list', 'search_objects', 'get_object_lifecycle', 'health']
+              'get_object_source', 'get_compile_list', 'search_objects', 'get_object_lifecycle', 'list_object_events', 'health']
 
 
 
@@ -296,6 +296,18 @@ def test_each_tool_with_and_without_permission(server, boss, stranger, failed):
     is_error, answer = stranger.tool('get_object_lifecycle', **lifecycle)
     assert is_error and 'No deployment' in answer
 
+    # Events of objects (docs/features/object-events.md): only of readable deployments
+    with sqlite3.connect(os.path.join(server.directory, 'var', 'app.sqlite'), timeout=10) as conn:
+        conn.execute("""INSERT INTO object_events (time, meta_file_id, deploy_object_id, prod_lib, name, type, attribute, stage, event, level, message)
+                        VALUES ('2026-12-23T10:00:00.000+00:00', ?, ?, 'prodlib', 'orders', 'file', 'pf', 'START', 'check_failed', 'error', 'Column gets shorter')""",
+                     (deployment, obj['id']))
+    found = boss.ok('list_object_events', name='ORD*', deployment=deployment, level='error')
+    assert [(e['event'], e['name'], e['message']) for e in found['items']] == [('check_failed', 'orders', 'Column gets shorter')]
+    assert found['next_cursor'] is None
+    assert stranger.ok('list_object_events', deployment=deployment)['items'] == []
+    is_error, answer = boss.tool('list_object_events', time_from='yesterday')
+    assert is_error and 'ISO 8601' in answer
+
     assert boss.ok('health')['status'] in ('ok', 'error')
 
     # Invalid arguments: an error of the tool, which names the argument
@@ -350,7 +362,7 @@ def test_no_tool_changes_data(server, boss, failed):
         'list_projects': {}, 'list_workflows': {}, 'list_deployments': {'search': 'FAIL-1'}, 'get_deployment': {'id': deployment},
         'get_history': {'id': deployment}, 'get_jobs': {'id': deployment}, 'get_step_log': {'id': deployment, 'step_id': step},
         'get_object': {'id': deployment, 'object_id': obj['id']}, 'get_object_source': {'id': deployment, 'object_id': obj['id'], 'compare': True},
-        'get_compile_list': {'id': deployment}, 'search_objects': {'search': 'ord'}, 'health': {},
+        'get_compile_list': {'id': deployment}, 'search_objects': {'search': 'ord'}, 'health': {}, 'list_object_events': {'name': 'orders'},
         'get_object_lifecycle': {'project': 'failmcp', 'prod_lib': 'prodlib', 'name': 'orders', 'type': 'file', 'attribute': 'pf'},
     }.items():
         boss.tool(name, **arguments)

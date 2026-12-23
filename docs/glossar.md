@@ -70,12 +70,14 @@ Each implementation adds the abbreviations and terms it introduces.
 | Custom data | Any JSON stored with a deployment, see [concepts](concepts.md#terms) |
 | Deploy object | An object of a deployment (library, name, type, attribute), see [concepts](concepts.md#terms) |
 | Deployment | One run of a workflow. Called *meta file* in the code and the API |
+| Event (object) | Something that happened to an object or a deployment: a status, included or excluded, an approval, what a check found. Table `object_events`, see [events of objects](features/object-events.md) |
 | Facade | A class which keeps an old interface and calls the new code; `Meta_File` for scripts after the [redesign of the core](features/core-redesign.md) |
 | Four-eyes check | A second user has to approve before a stage with `four_eyes_check` runs ([feature](features/four-eyes-check.md), [permissions](permissions.md#four-eyes-check)) |
 | Hash chain | Each entry of a log contains the hash of the previous one, so a deleted or changed entry is detected (see [audit log](features/audit-log.md)) |
 | Heartbeat | Sign of life of a running job of the processing service, every `C_SERVICE_HEARTBEAT_INTERVAL` seconds |
 | Hook | Python function of `scripts/` which a workflow runs on an event, e.g. `stage_failed`, see [workflow](workflow.md#hooks) |
 | Identity column | Column whose values Db2 assigns from a counter of the table, e.g. an ID. The [DB deployment](db-deployment.md#identity-columns) takes over the counter |
+| Intermediate status | Status of an object while a step works on it (`saving`, `in transfer`, `restoring`, ...). Hidden in the [timeline](features/object-events.md) unless it's switched on |
 | Job | One run of a stage by the processing service. Table `processing_jobs`, statuses `queued`, `running`, `finished`, `failed`, `canceled` |
 | Level (object) | Order of the deployment of an object: lower levels first. Steps of one level can run at the same time (`parallel_group` `level-{n}` of `scripts/obi.py`) |
 | Live updates | The deployment page updates its parts when the deployment changes, without loading the page again |
@@ -96,6 +98,7 @@ Each implementation adds the abbreviations and terms it introduces.
 | Recovery code | One-time code to log in when the authenticator app isn't available (see [2FA](features/two-factor-authentication.md)) |
 | Repository | The code which loads and stores the objects of the domain in the database |
 | Retention | How long data is kept before it's removed (see [data retention](features/data-retention.md)) |
+| Rollback | Undoing a deployment: a deployment of the workflow `rollback_deployment` restores the objects from the backup of the original, see [scripts](scripts.md#rollback) |
 | Route kind | Whether a route of the web app reads or writes, declared with `@route_kind.read` or `@route_kind.write` on its function. It decides the scope `read` of a token and the CSRF check, not the HTTP method (see [custom routes](scripts.md#read-or-write)) |
 | Run immediate | `run_immediate`: a stage runs by itself as soon as it becomes ready |
 | Scheduled run | Run of a stage at a date and time (`Run at…`, `run_at`), see [processing service](processing-service.md#scheduled-runs) |
@@ -111,6 +114,7 @@ Each implementation adds the abbreviations and terms it introduces.
 | Step-up | An action which needs a second factor entered a few minutes ago, even within a session (see [2FA](features/two-factor-authentication.md#step-up)) |
 | Streamable HTTP | Transport of [MCP](mcp.md) over HTTP: the client sends JSON-RPC with `POST` to one URL (e.g. `/mcp`) |
 | Sub-step | A step added by a script while it runs, e.g. one `CRTSAVF` per library |
+| Timeline | The events of one object in its deployment, newest first, in the dialog of the object: also the events of the deployment and of its rollbacks ([events of objects](features/object-events.md)) |
 | Toast | Short message in the corner of a page after an action, which disappears by itself |
 | Unified diff | Text format of the changes between two files: lines with `-` removed, `+` added, `@@` the start of a part. The deployment page shows the changes of a source since its previous deployment this way |
 | Use case | One action of the application (e.g. run a stage) with its checks, in one place (see [redesign of the core](features/core-redesign.md)) |

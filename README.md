@@ -29,6 +29,7 @@ i-Releaser runs them from a web app or the Web API, shows the progress, and keep
 * Activity history: who did what and when  
   ![history](docs/img/history.png)
   ![history details](docs/img/history-detail.png)
+* [Events of each object](docs/features/object-events.md): when it was saved, deployed, approved or rolled back, and what checks found. In the dialog of the object, and on the page `Events` with filters over all deployments
 * Choose the objects to include in or exclude from a deployment  
   ![objects](docs/img/object-list.png)
 

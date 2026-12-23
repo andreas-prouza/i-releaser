@@ -548,3 +548,106 @@ def test_compile_list(server, browser_context, boss):
         watch.assert_clean()
     finally:
         boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
+def insert_event(server, meta_file_id: int, event: str, obj: tuple|None=None, **values) -> None:
+    """An event as modules/object_events.py writes it; obj: (deploy_object_id, name)"""
+
+    import sqlite3
+
+    row = {'time': '2026-12-23T10:00:00.000+00:00', 'meta_file_id': meta_file_id, 'deploy_object_id': None, 'prod_lib': None, 'name': None,
+           'type': None, 'attribute': None, 'stage': None, 'step': None, 'event': event, 'level': 'info', 'old_value': None,
+           'new_value': None, 'user': None, 'message': None, 'details': None, **values}
+    if obj is not None:
+        row.update({'deploy_object_id': obj[0], 'prod_lib': 'prodlib', 'name': obj[1], 'type': 'file', 'attribute': 'pf'})
+
+    with sqlite3.connect(os.path.join(server.directory, 'var', 'app.sqlite'), timeout=10) as db:
+        db.execute(f"INSERT INTO object_events ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values()))
+
+
+def test_object_events_in_the_dialog_and_on_the_page(server, browser_context, boss):
+    """docs/features/object-events.md"""
+
+    import sqlite3
+    from test_deployment_page import objects_by_name
+    from test_web_pages import add_objects
+
+    deployment = fresh(boss, 'seq_wf')
+    rollback = fresh(boss, 'fail_wf')
+    try:
+        add_objects(server, deployment, [(1, 'evquick', 'new'), (1, 'evother', 'new')])
+        add_objects(server, rollback, [(1, 'evquick', 'new')])
+        quick = objects_by_name(boss, deployment)['evquick']['id']
+        rb_quick = objects_by_name(boss, rollback)['evquick']['id']
+
+        with sqlite3.connect(os.path.join(server.directory, 'var', 'app.sqlite'), timeout=10) as db:
+            db.execute("UPDATE meta_files SET rollback_of = ? WHERE id = ?", (deployment, rollback))
+
+        insert_event(server, deployment, 'status_changed', (quick, 'evquick'), stage='START', step='deploy', old_value='new', new_value='restoring')
+        insert_event(server, deployment, 'status_changed', (quick, 'evquick'), stage='START', step='deploy', old_value='restoring', new_value='restored')
+        insert_event(server, deployment, 'check_failed', (quick, 'evquick'), level='error', message='<b>column</b> gets shorter', details='{"column": "<i>ZIP</i>"}')
+        insert_event(server, deployment, 'check_passed', stage='START', message='Disk ok')
+        insert_event(server, rollback, 'status_changed', (rb_quick, 'evquick'), stage='START', old_value='restoring', new_value='restored')
+
+        # A change in the web app: an event with the user
+        status, _, text = boss.request('PATCH', f"/api/v2/deployments/{deployment}/objects",
+                                       body={'objects': [{'lib': 'devlib', 'name': 'evquick', 'type': 'file'}], 'ready': False})
+        assert status == 200, text
+
+        page, watch = open_page(browser_context, server, f"/show_details/{deployment}")
+
+        # The header links the rollback
+        assert 'Rolled back by' in page.locator('[data-rollback-links]').inner_text()
+
+        page.locator('#object_list tbody tr', has_text='evquick').locator('.obj-properties').click()
+        dialog = page.locator('#object-dialog')
+        dialog.wait_for(state='visible')
+        wait_until(page, "document.querySelector('#object-dialog-events table') !== null")
+
+        events = dialog.locator('#object-dialog-events')
+        text = events.inner_text()
+        assert 'Excluded (not ready)' in text and 'BOSS' in text
+        assert 'Status restoring → restored' in text and 'Disk ok' in text
+        # Messages and details of scripts as text
+        assert '<b>column</b> gets shorter' in text
+        assert events.locator('b, i:not(.bi)').count() == 0
+        # The intermediate status only with the switch
+        assert 'new → restoring' not in text
+        assert 'Rolled back by' in text
+        assert events.locator('tr.ir-event-rollback').count() == 1
+        assert 'Rollback' in events.locator('tr.ir-event-rollback').inner_text()
+
+        dialog.locator('#object-dialog-intermediate').check()
+        wait_until(page, "document.getElementById('object-dialog-events').textContent.includes('new → restoring')")
+
+        # All deployments: the page Events, filtered by the object
+        all_events = dialog.locator('#object-dialog-all-events')
+        assert 'name=evquick' in all_events.get_attribute('href')
+        all_events.click()
+        page.wait_for_url('**/events?*')
+        wait_until(page, "document.querySelector('#events-list table') !== null")
+        assert page.locator('#events-name').input_value() == 'evquick'
+        listed = page.locator('#events-list').inner_text()
+        assert 'prodlib/evquick (file)' in listed and 'evother' not in listed
+        # The events of its deployment too
+        assert 'Disk ok' in listed
+
+        page.select_option('#events-event', 'ready_changed')
+        page.locator('#events-filter button[type="submit"]').click()
+        wait_until(page, "document.querySelectorAll('#events-list tbody tr').length === 1")
+        assert 'event=ready_changed' in page.url
+        csv_link = page.locator('#events-csv').get_attribute('href')
+        assert 'event=ready_changed' in csv_link and 'name=evquick' in csv_link
+
+        status, headers, text = boss.get(csv_link, headers={'Accept': 'text/csv'})
+        assert status == 200 and text.splitlines()[0].startswith('time,project,version')
+        assert len(text.strip().splitlines()) == 2
+
+        page.locator('#events-clear').click()
+        wait_until(page, "!location.search")
+
+        watch.assert_clean()
+    finally:
+        boss.post(f"/api/cancel_deployment/{deployment}")
+        boss.post(f"/api/cancel_deployment/{rollback}")

@@ -45,6 +45,12 @@ def test_old_deployments_are_removed(server):
     for deployment in [old_finished, newest_finished, canceled, open_one]:
         make_old(server, deployment)
 
+    # Events of objects (docs/features/object-events.md): removed with their deployment, archived with it
+    with db(server) as conn:
+        for deployment in [old_finished, newest_finished]:
+            conn.execute("""INSERT INTO object_events (time, meta_file_id, event, level, message)
+                            VALUES ('2020-01-01T10:00:00.000+00:00', ?, 'check_passed', 'info', ?)""", (deployment, f"event of {deployment}"))
+
     with db(server) as conn:
         meta_dir = conn.execute("SELECT meta_dir FROM meta_files WHERE id = ?", (old_finished,)).fetchone()['meta_dir']
     assert os.path.isdir(meta_dir)
@@ -63,10 +69,12 @@ def test_old_deployments_are_removed(server):
         assert old_finished not in remaining and canceled not in remaining
 
         # No rows of the removed deployments are left
-        for table in ['stages', 'deploy_objects', 'run_history', 'processing_users', 'processing_jobs', 'workflow_definitions']:
+        for table in ['stages', 'deploy_objects', 'run_history', 'processing_users', 'processing_jobs', 'workflow_definitions', 'object_events']:
             assert conn.execute(f"SELECT count(*) FROM {table} WHERE meta_file_id NOT IN (SELECT id FROM meta_files)").fetchone()[0] == 0, table
         assert conn.execute("SELECT count(*) FROM actions WHERE stage_id IS NOT NULL AND stage_id NOT IN (SELECT id FROM stages)").fetchone()[0] == 0
         assert conn.execute("SELECT count(*) FROM action_run_history WHERE action_id NOT IN (SELECT id FROM actions)").fetchone()[0] == 0
+
+        assert [row[0] for row in conn.execute("SELECT meta_file_id FROM object_events")] == [newest_finished]
 
         # The version numbers stay
         assert conn.execute("SELECT count(*) FROM deploy_versions").fetchone()[0] == 4
@@ -79,6 +87,13 @@ def test_old_deployments_are_removed(server):
     with tarfile.open(os.path.join(archive, names[0])) as tar:
         data = json.load(tar.extractfile('deployment.json'))
         assert data['general']['id'] in [old_finished, canceled]
+
+    archived = {}
+    for name in names:
+        with tarfile.open(os.path.join(archive, name)) as tar:
+            archived[json.load(tar.extractfile('deployment.json'))['general']['id']] = json.load(tar.extractfile('events.json'))
+    assert [event['message'] for event in archived[old_finished]] == [f"event of {old_finished}"]
+    assert archived[canceled] == []
 
 
 def test_only_admins_remove(server):

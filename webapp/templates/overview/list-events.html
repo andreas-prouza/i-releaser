@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{#-
+  Events of objects and deployments (docs/features/object-events.md). The rows come page by page from
+  GET /api/v2/object-events with the filters of the form, which are also in the URL (a link can be shared).
+  Context: filters (project, event, level). Script: static/assets/js/pages/events.js
+-#}
+
+{% from 'components/ui.html' import page_header %}
+
+{% block title %}Events{% endblock %}
+{% block nav_active %}events{% endblock %}
+
+{% block page_header %}{{ page_header('Events', meta='What happened to the objects and deployments: statuses, changes, approvals, checks') }}{% endblock %}
+
+{% block content %}
+
+<section class="ir-card ir-section" aria-label="Filter">
+    <form id="events-filter" class="row g-2 align-items-end" autocomplete="off">
+        <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="events-name">Object</label>
+            <input class="form-control form-control-sm" id="events-name" name="name" placeholder="ORDERS or ORD*">
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="events-prod-lib">Production library</label>
+            <input class="form-control form-control-sm" id="events-prod-lib" name="prod_lib">
+        </div>
+        <div class="col-sm-4 col-lg-1">
+            <label class="form-label" for="events-type">Type</label>
+            <input class="form-control form-control-sm" id="events-type" name="type" placeholder="pgm">
+        </div>
+        <div class="col-sm-4 col-lg-2">
+            <label class="form-label" for="events-project">Project</label>
+            <select class="form-select form-select-sm" id="events-project" name="project">
+                <option value="">All</option>
+                {%- for project in filters.project %}
+                <option value="{{ project }}">{{ project }}</option>
+                {%- endfor %}
+            </select>
+        </div>
+        <div class="col-sm-4 col-lg-2">
+            <label class="form-label" for="events-event">Event</label>
+            <select class="form-select form-select-sm" id="events-event" name="event">
+                <option value="">All</option>
+                {%- for event in filters.event %}
+                <option value="{{ event }}">{{ event }}</option>
+                {%- endfor %}
+            </select>
+        </div>
+        <div class="col-sm-4 col-lg-1">
+            <label class="form-label" for="events-level">Level</label>
+            <select class="form-select form-select-sm" id="events-level" name="level">
+                <option value="">All</option>
+                {%- for level in filters.level %}
+                <option value="{{ level }}">{{ level }}</option>
+                {%- endfor %}
+            </select>
+        </div>
+        <div class="col-sm-4 col-lg-2">
+            <label class="form-label" for="events-stage">Stage</label>
+            <input class="form-control form-control-sm" id="events-stage" name="stage">
+        </div>
+        <div class="col-sm-4 col-lg-2">
+            <label class="form-label" for="events-user">User</label>
+            <input class="form-control form-control-sm" id="events-user" name="user">
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="events-from">From</label>
+            <input class="form-control form-control-sm" type="datetime-local" id="events-from" data-param="from">
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="events-to">To</label>
+            <input class="form-control form-control-sm" type="datetime-local" id="events-to" data-param="to">
+        </div>
+        <div class="col-sm-6 col-lg-2">
+            <div class="form-check form-switch mb-1">
+                <input class="form-check-input" type="checkbox" role="switch" id="events-intermediate">
+                <label class="form-check-label" for="events-intermediate">Statuses while a step works</label>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-2 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel" aria-hidden="true"></i> Filter</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="events-clear">Clear</button>
+        </div>
+    </form>
+    <p class="ir-reason mt-2 mb-0" id="events-deployment" hidden></p>
+</section>
+
+<section class="ir-card ir-section ir-table-card" aria-labelledby="events-title">
+    <div class="ir-section-head">
+        <h2 id="events-title">Events</h2>
+        <div class="ir-section-actions">
+            <a class="btn btn-sm btn-outline-secondary" id="events-csv" href="/events.csv"><i class="bi bi-download" aria-hidden="true"></i> CSV</a>
+        </div>
+    </div>
+    <div id="events-list"><p class="ir-reason mb-0">Loading …</p></div>
+    <p class="ir-reason mb-0">A filter by object also shows the events of its deployments (e.g. approvals, checks of the deployment). Times in the time zone of the browser. The CSV contains up to 10,000 events of the filter.</p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', path='assets/js/pages/events.js') }}"></script>
+{% endblock %}
