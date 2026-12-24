@@ -12,6 +12,12 @@ from modules import workflow
 SCHEMA_DIR = os.path.join(ROOT_DIR, 'docs', 'schema')
 
 
+@pytest.fixture(autouse=True)
+def no_local_step_mapping(monkeypatch):
+    """The tests don't need the etc/default_step_action.json of the installation (it's missing in a new checkout, e.g. in CI)"""
+    monkeypatch.setattr(workflow.Workflow, 'get_default_step_mapping', lambda: [])
+
+
 def schema(name: str) -> dict:
     with open(os.path.join(SCHEMA_DIR, f"{name}.schema.json")) as f:
         return json.load(f)
