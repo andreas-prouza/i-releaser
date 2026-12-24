@@ -58,6 +58,7 @@ On IBM i, a full IFS or a large database makes the web app slow or stop. Lists (
 * The finished jobs of deployments which are kept stay (they are few and belong to the deployment page).
 * The [notifications](notifications.md) of a removed deployment are removed with it; sent and failed notifications after 30 days (2026-11-24).
 * The [events of objects](object-events.md) of a removed deployment are removed with it; the archive contains them as `events.json` (2026-12-23).
+* A user with the permission `delete workflow` can also delete single deployments in the deployment list ([details](web-ui-list-actions.md), 2026-12-24).
 * `VACUUM` is not run; after a removal the WAL file is truncated (`PRAGMA wal_checkpoint(TRUNCATE)`).
 
 

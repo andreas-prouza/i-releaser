@@ -132,6 +132,19 @@ def get_startable_workflows(project: str|None=None) -> List[dict]:
 
 
 
+def get_action_reasons(status: str|None, workflow_name: str|None, delete_blocker: str|None, allowed: dict) -> dict:
+    """Why a deployment of the list can't be canceled or deleted, None if it can (docs/features/web-ui-list-actions.md)"""
+
+    def permission(action) -> str|None:
+        return None if workflow_name in allowed[action] else f"Needs the permission '{action.value}'"
+
+    closed = f"Is already {status}" if status in deployment_list_data.CLOSED else None
+
+    return {'cancel': closed or permission(permissions.PermissionAction.CANCEL_WORKFLOW),
+            'delete': delete_blocker or permission(permissions.PermissionAction.DELETE_WORKFLOW)}
+
+
+
 def deployment_list(request: Request, project: str):
     """The deployments of a project (docs/features/web-ui-lists.md#deployments)"""
 
@@ -141,6 +154,13 @@ def deployment_list(request: Request, project: str):
 
     deployments = get_readable_deployments(deploy_version.Deploy_Version.get_deployments(project)['deployments'])
     stages = deployment_list_data.get_current_stages(project)
+
+    # Permission -> the workflows of the list for which the user has it
+    user = current_user.get_user()
+    workflow_names = {d.get('workflow_name') for d in deployments}
+    allowed = {action: {name for name in workflow_names if permission_config.is_user_allowed(user, action, name)}
+               for action in [permissions.PermissionAction.CANCEL_WORKFLOW, permissions.PermissionAction.DELETE_WORKFLOW]}
+    delete_blockers = retention.get_delete_blockers(project)
 
     rows = []
     for d in deployments:
@@ -156,10 +176,13 @@ def deployment_list(request: Request, project: str):
             'stage_view': get_status_view(stage['status']).__dict__ if stage else None,
             'created': template_filters.format_datetime(d.get('create_time')),
             'updated': template_filters.format_datetime(d.get('update_time')),
+            'reasons': get_action_reasons(d.get('status'), d.get('workflow_name'), delete_blockers.get(d['meta_file_id']), allowed),
         })
 
     return http_functions.get_html_response(request, 'overview/list-deployments.html', sidebar=get_sidebar_data(request),
-                                            project=project, projects=projects, rows=rows, startable=get_startable_workflows(project))
+                                            project=project, projects=projects, rows=rows, startable=get_startable_workflows(project),
+                                            can_cancel=bool(allowed[permissions.PermissionAction.CANCEL_WORKFLOW]),
+                                            can_delete=bool(allowed[permissions.PermissionAction.DELETE_WORKFLOW]))
 
 
 

@@ -4,6 +4,8 @@
 * [Run commands from a script](#run-commands-from-a-script)
   * [Run commands in parallel](#run-commands-in-parallel)
 * [Example scripts](#example-scripts)
+  * [Deployment of a VS Code build](#deployment-of-a-vs-code-build)
+  * [Rollback](#rollback)
 * [Hooks](#hooks)
 * [Web app extensions](#web-app-extensions)
 
@@ -195,9 +197,56 @@ They are examples: check and adapt them to your system before you use them.
 | `rollback-get-objects` | `rollback.get_objects_from_origin` | [Rollback](#rollback): adds the deployed objects of the deployment in the custom data (`project`, `version`) as new objects of the rollback. The original isn't changed. |
 | `rollback-restore` | `rollback.restore_objects` | [Rollback](#rollback): restores each library from the backup save file of the original (`RSTLIB`), objects which aren't ready are left out |
 | `db-prepare`, `db-copy`, `db-cutover`, `db-cleanup` | `db_deployment.*` | [DB deployment](db-deployment.md) |
+| `load-objects-from-vscode` | `obi.load_objects_from_compile_list` | [VS Code build](#deployment-of-a-vs-code-build): creates the objects from the compile list which VS Code has sent. Step action in the workflow template |
+| `perform-vscode-deployment` | `obi.perform_deployment` | [VS Code build](#deployment-of-a-vs-code-build): restores the objects or creates them from their source, level by level. Step action in the workflow template |
 | `jira_successful` (optional) | `jira.report_stage` | [Jira integration](jira.md#as-a-processing-step) |
 
 `jira.on_event` is a [hook](#hooks) for the Jira integration.
+
+### Deployment of a VS Code build
+
+The workflow `deploy_vscode_build` ([template](../etc/examples/workflows/deploy_vscode_build.json)) deploys what you have built with OBI in VS Code. The script is [`obi.py`](../scripts/examples/obi.py).
+
+```mermaid
+flowchart LR
+    VS[VS Code: OBI build] -- compile list --> START[START<br/>create objects] --> SAVE[SAVE<br/>build libraries] --> BACKUP[BACKUP<br/>production libraries] --> DEPLOY[DEPLOY<br/>level by level] --> END
+```
+
+Set it up:
+
+1. Copy `scripts/examples/obi.py` to `scripts/` and `etc/examples/workflows/deploy_vscode_build.json` to `etc/workflows/` (a new installation has both). Restart the web app and the processing service.
+2. Enter i-Releaser in `.obi/etc/deployment.toml` of your source repository:
+
+   ```toml
+   [i-releaser]
+   url = "https://my-ibmi:8080/"
+   default-workflow = "deploy_vscode_build"
+   workflows = ["deploy_vscode_build"]
+   ```
+3. Store your [API token](permissions.md#api-tokens) (scope `write`) in the deployment configuration of the OBI extension.
+4. Build in VS Code and start the workflow in the build summary. Then run the stages `START`, `SAVE` (`BACKUP` follows by itself) and `DEPLOY` on the deployment page.
+
+What becomes an object:
+
+* Each source of the compile list which isn't ignored, except copybooks (`.cpy`). With extended source processing one object per library in `TARGET_LIBS`.
+* The library comes from the build (`#prodlib`), the production library is the one before `TARGET_LIB_MAPPING` of the OBI configuration (`TARGET_LIB_ORIG` in the compile list, `prodlib`).
+* `START` fails if a source isn't built successfully, or if it was built directly into its production library.
+
+How `DEPLOY` deploys an object:
+
+| Source | |
+|---|---|
+| `.pf.file` | `CRTPF` if the file is new, then `CHGPF`: the data stays |
+| `.lf.file` | `DLTF` and `CRTLF` |
+| `.sqltable.file`, `.sqlview.file`, `.sqlindex.file` | `RUNSQLSTM` with the target library instead of the build library. Write `CREATE OR REPLACE`, otherwise an existing object is an error |
+| All others | `RSTOBJ` from the save file |
+
+* If an object fails, the step stops. `Continue` goes on with this object.
+* i-Releaser, the build libraries and the production libraries are on the **same system**.
+* The compile list comes from the user, so names and paths are checked, and its shell commands aren't run: the library list is made from `LIBL`, or from the names of the libraries in `SET_LIBL` (`liblist -a ...`).
+* The extension leaves settings out of the compile list which are the same for all sources. `JOB_CCSID` is only used if it's set for a source type or a source.
+* `BACKUP` can fail for objects which don't exist in production yet, as `SAVLIB` doesn't find them. Check its log, then switch off the error check of this step.
+* Large tables: use the [DB deployment](db-deployment.md) for them.
 
 ### Rollback
 

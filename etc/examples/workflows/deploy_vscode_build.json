@@ -1,0 +1,57 @@
+{
+  "name": "deploy_vscode_build",
+  "default_project": "deployment",
+  "step_action": [
+    {
+      "processing_step": "load-objects-from-vscode",
+      "environment": "SCRIPT",
+      "execute": "obi.load_objects_from_compile_list",
+      "check_error": true
+    },
+    {
+      "processing_step": "perform-vscode-deployment",
+      "environment": "SCRIPT",
+      "execute": "obi.perform_deployment",
+      "check_error": true
+    }
+  ],
+  "stages": [
+    {
+      "name": "START",
+      "description": "Takes the objects of the compile list which VS Code has sent",
+      "next_stages": ["SAVE"],
+      "host": "localhost",
+      "processing_steps": ["pre", "load-objects-from-vscode"],
+      "execute_remote": false
+    },
+    {
+      "name": "SAVE",
+      "description": "Saves the new objects from the build libraries",
+      "next_stages": ["BACKUP"],
+      "host": "localhost",
+      "processing_steps": ["save-prepare", "save"],
+      "execute_remote": false
+    },
+    {
+      "name": "BACKUP",
+      "description": "Saves the objects which are going to be replaced",
+      "next_stages": ["DEPLOY"],
+      "host": "localhost",
+      "processing_steps": ["target-prepare", "backup-old-objects"],
+      "execute_remote": false,
+      "run_immediate": true
+    },
+    {
+      "name": "DEPLOY",
+      "description": "Deploys the objects into the production libraries",
+      "next_stages": ["END"],
+      "host": "localhost",
+      "processing_steps": ["perform-vscode-deployment", "post"],
+      "execute_remote": false
+    },
+    {
+      "name": "END",
+      "description": "Finished"
+    }
+  ]
+}

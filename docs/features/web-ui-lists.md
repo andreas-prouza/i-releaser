@@ -89,6 +89,9 @@ Version   Status       Workflow        Stage             Created              La
 * Start of a workflow: `pages/start-workflow.js`, used by the deployment list and the page `Workflows` (which shows `Start` only with the permission now). A field of `create_fields` with a position in a list (`$.a[0]`) can't be entered and is left out; empty fields are not sent.
 
 
+Cancel and delete of selected deployments: [own feature](web-ui-list-actions.md) (2026-12-24).
+
+
 ## Non-goals
 
 * One list over all projects

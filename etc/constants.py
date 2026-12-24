@@ -75,6 +75,9 @@ C_RETENTION_DAYS = 0
 C_RETENTION_ARCHIVE = False
 # Deployments removed by one run at most
 C_RETENTION_MAX_PER_RUN = 100
+# A user can delete a finished or canceled deployment in the deployment list if it hasn't changed for this many months (0: at once),
+# with the permission `delete workflow` (docs/features/web-ui-list-actions.md)
+C_DELETE_MIN_AGE_MONTHS = 6
 # Log files are rotated at the start of the web app and the processing service if they are larger (MB); this many old ones are kept
 C_LOG_MAX_MB = 50
 C_LOG_BACKUPS = 5

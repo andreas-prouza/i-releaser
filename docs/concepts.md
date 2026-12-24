@@ -46,6 +46,8 @@ create ──► START ──► BUILD ──► TEST ──► PROD ──► E
 
 A deployment can be canceled at any time (permission `cancel workflow`). A running stage is not stopped by that, but the deployment stays `canceled`.
 
+A finished or canceled deployment which hasn't changed for 6 months (`C_DELETE_MIN_AGE_MONTHS`) can be deleted in the deployment list (permission `delete workflow`), except the newest finished one of a project ([details](features/web-ui-list-actions.md)).
+
 
 ## Running a stage
 

@@ -4,6 +4,8 @@ Data retention: old deployments are removed with their files, optionally archive
 * Only deployments which are `finished` or `canceled` and haven't changed for C_RETENTION_DAYS (0: keep everything).
 * Never the newest finished deployment of a project: it shows what is in production.
 * `deploy_versions` stay, so a version number is never given twice.
+
+A user can also delete single deployments in the deployment list (docs/features/web-ui-list-actions.md), see get_delete_blockers.
 """
 import datetime
 import json
@@ -17,6 +19,7 @@ from etc import constants
 from modules import files
 from modules.db import app_sqlite
 from modules.meta_file_status import Meta_file_status
+from modules.state import STAGE_RUNNING
 
 
 LAST_RUN_FILE = 'retention.last'
@@ -127,6 +130,64 @@ def remove(deployment: dict) -> None:
 
 
 
+def archive_and_remove(deployment: dict) -> tuple[bool, str|None]:
+    """
+    Archives (with C_RETENTION_ARCHIVE) and removes a deployment. One at a time over all processes: a second removal of the
+    same deployment would overwrite its archive with an empty one.
+
+    Returns:
+        tuple: False if it has been removed meanwhile, and the path of the archive
+    """
+
+    with files.lock(os.path.join(os.path.dirname(constants.C_APP_DB_FILE), 'retention.remove.lock')):
+
+        with app_sqlite.get_db_connection() as conn:
+            if conn.execute("SELECT 1 FROM meta_files WHERE id = ?", (deployment['id'],)).fetchone() is None:
+                return False, None
+
+        path = archive(deployment) if constants.C_RETENTION_ARCHIVE else None
+        remove(deployment)
+
+    return True, path
+
+
+
+def get_delete_blockers(project: str|None=None, meta_file_id: int|None=None) -> dict[int, str|None]:
+    """
+    Why a user can't delete the deployments of a project (or one deployment): id -> reason, None if it can be deleted.
+    The permission isn't checked here.
+    """
+
+    column, value = ('dv.project', project) if meta_file_id is None else ('mf.id', meta_file_id)
+    running = [status.value for status in STAGE_RUNNING]
+    months = constants.C_DELETE_MIN_AGE_MONTHS
+
+    with app_sqlite.get_db_connection() as conn:
+        rows = conn.execute(f"""
+            SELECT mf.id, mf.status,
+                   mf.id IN (SELECT meta_file_id FROM stages WHERE status IN ({', '.join('?' * len(running))})) AS running,
+                   mf.id IN (SELECT max(m2.id) FROM meta_files m2 INNER JOIN deploy_versions d2 ON d2.id = m2.deploy_version_id
+                              WHERE m2.status = ? GROUP BY d2.project) AS newest_finished,
+                   ? = 0 OR coalesce(mf.update_time <= datetime('now', 'localtime', ?), 0) AS old
+              FROM meta_files mf INNER JOIN deploy_versions dv ON dv.id = mf.deploy_version_id
+             WHERE {column} = ?""",
+            (*running, Meta_file_status.FINISHED.value, months, f"-{months} months", value)).fetchall()
+
+    def get_reason(row) -> str|None:
+        if row['status'] not in (Meta_file_status.FINISHED.value, Meta_file_status.CANCELED.value):
+            return 'Only finished or canceled deployments can be deleted'
+        if row['running']:
+            return 'A stage is still running'
+        if row['newest_finished']:
+            return 'The newest finished deployment of a project is kept: it shows what is in production'
+        if not row['old']:
+            return f"Its last change is less than {months} month{'' if months == 1 else 's'} ago"
+        return None
+
+    return {row['id']: get_reason(row) for row in rows}
+
+
+
 def run(days: int|None=None, limit: int|None=None) -> dict:
     """
     Removes (and archives, with C_RETENTION_ARCHIVE) the deployments of get_candidates.
@@ -142,10 +203,11 @@ def run(days: int|None=None, limit: int|None=None) -> dict:
     for deployment in get_candidates(days, limit):
         name = f"{deployment['project']} {deployment['version']}"
         try:
-            if constants.C_RETENTION_ARCHIVE:
-                result['archived'].append(archive(deployment))
-            remove(deployment)
-            result['removed'].append(name)
+            removed, path = archive_and_remove(deployment)
+            if path:
+                result['archived'].append(path)
+            if removed:
+                result['removed'].append(name)
         except Exception as e:
             logging.exception(f"Deployment {name} could not be removed: {e}")
             result['errors'].append(f"{name}: {e}")

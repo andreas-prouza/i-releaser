@@ -186,6 +186,17 @@ def cancel_deployment(request: Request, meta_file_id: int):
 
 
 
+@router.delete('/deployments/{meta_file_id}', tags=[DEPLOYMENTS], status_code=204,
+               summary="Delete an old finished or canceled deployment with its files (web app only)")
+@route_kind.write
+def delete_deployment(request: Request, meta_file_id: int):
+
+    result = deployments.delete_deployment(meta_file_id, confirm=lambda: two_factor.require_recent_code(request))
+    audit.record(request, 'data_removed', object=result['name'], details={'deployment': meta_file_id, 'archive': result['archive']})
+    return Response(status_code=204)
+
+
+
 @router.post('/deployments/{meta_file_id}/reset', tags=[DEPLOYMENTS], summary="A deployment which hangs in process: its status follows from its stages")
 @route_kind.write
 def reset_deployment(request: Request, meta_file_id: int):

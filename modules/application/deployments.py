@@ -17,7 +17,7 @@ from typing import Callable
 
 # Before meta_file (the import order of the modules of a deployment)
 from modules import deploy_version
-from modules import action_type, current_user, errors, four_eyes, meta_file, permission_config, permissions, processing_job
+from modules import action_type, current_user, errors, four_eyes, meta_file, permission_config, permissions, processing_job, retention
 from modules.db import deployment_list_data, meta_file_data, processing_job_data, processing_user_data, run_history_data
 from modules.meta_file_status import Meta_file_status
 from modules.object_status import Status as Obj_Status
@@ -206,6 +206,36 @@ def cancel_deployment(meta_file_id: int) -> meta_file.Meta_File:
     processing_job_data.cancel_queued_jobs(mf.id)
 
     return mf
+
+
+
+def delete_deployment(meta_file_id: int, confirm: Callable[[], None]|None=None) -> dict:
+    """
+    Removes a deployment with its history and its files for good, archived first with C_RETENTION_ARCHIVE
+    (docs/features/web-ui-list-actions.md).
+
+    Args:
+        confirm: Called after the check of the permission, raises an error if the user has to confirm the action (step-up)
+
+    Returns:
+        dict: name ('project version') and archive (path or None), for the audit log: the history of the deployment is gone
+    """
+
+    mf = load(meta_file_id)
+    permission_config.check_user_permission(Action.DELETE_WORKFLOW, mf.workflow.name)
+
+    if confirm is not None:
+        confirm()
+
+    blocker = retention.get_delete_blockers(meta_file_id=mf.id).get(mf.id)
+    if blocker is not None:
+        raise errors.Conflict_Error(f"Deployment can't be deleted: {blocker}")
+
+    removed, archive = retention.archive_and_remove({'id': mf.id, 'project': mf.project, 'version': mf.deploy_version, 'meta_dir': mf.meta_dir})
+    if not removed:
+        raise errors.Not_Found_Error(f"Deployment {meta_file_id} not found")
+
+    return {'name': f"{mf.project} {mf.deploy_version}", 'archive': archive}
 
 
 

@@ -14,6 +14,8 @@ class PermissionAction(Enum):
     CHANGE_CHECK_ERROR = 'change check error'
     FOUR_EYES_CHECK = '4-eyes check'
     CANCEL_WORKFLOW = 'cancel workflow'
+    # Removes a deployment with its files (docs/features/web-ui-list-actions.md)
+    DELETE_WORKFLOW = 'delete workflow'
     EDIT_CUSTOM_DATA = 'edit-custom-data'
     # Changes to the content of a deployment which is under way, e.g. the properties of its objects (docs/features/object-properties-in-web-app.md)
     EDIT_CURRENT_WORKFLOW = 'edit-current-workflow'

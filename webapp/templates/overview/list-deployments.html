@@ -2,7 +2,8 @@
 
 {#-
   The deployments of a project (docs/features/web-ui-lists.md#deployments).
-  Context: project, projects ([{name, open}]), rows (routes.deployment_list), startable (workflows for the start dialog).
+  Context: project, projects ([{name, open}]), rows (routes.deployment_list), startable (workflows for the start dialog),
+  can_cancel, can_delete (the user may do it for a workflow of the list, docs/features/web-ui-list-actions.md).
   Script: static/assets/js/pages/deployments.js
 -#}
 
@@ -38,11 +39,19 @@
 
 <section class="ir-card ir-table-card ir-list" aria-label="Deployments of {{ project }}">
     {%- if rows %}
-    <div id="deployments-toolbar" class="btn-group btn-group-sm" role="group" aria-label="Which deployments">
-        <input type="radio" class="btn-check" name="which" id="which-open" value="open" data-action="which-deployments" autocomplete="off">
-        <label class="btn btn-outline-secondary" for="which-open">Open</label>
-        <input type="radio" class="btn-check" name="which" id="which-all" value="all" data-action="which-deployments" autocomplete="off" checked>
-        <label class="btn btn-outline-secondary" for="which-all">All</label>
+    <div id="deployments-toolbar" class="ir-list-toolbar">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Which deployments">
+            <input type="radio" class="btn-check" name="which" id="which-open" value="open" data-action="which-deployments" autocomplete="off">
+            <label class="btn btn-outline-secondary" for="which-open">Open</label>
+            <input type="radio" class="btn-check" name="which" id="which-all" value="all" data-action="which-deployments" autocomplete="off" checked>
+            <label class="btn btn-outline-secondary" for="which-all">All</label>
+        </div>
+        {%- if can_cancel %}
+        <button type="button" class="btn btn-sm btn-outline-secondary ir-not-allowed" data-action="cancel-deployments" aria-disabled="true"><i class="bi bi-x-circle" aria-hidden="true"></i> <span>Cancel</span></button>
+        {%- endif %}
+        {%- if can_delete %}
+        <button type="button" class="btn btn-sm btn-outline-danger ir-not-allowed" data-action="delete-deployments" aria-disabled="true"><i class="bi bi-trash" aria-hidden="true"></i> <span>Delete</span></button>
+        {%- endif %}
     </div>
     <table id="deployments" class="table table-hover"></table>
     {%- else %}

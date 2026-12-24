@@ -65,6 +65,7 @@ Administrators maintain users, roles and permissions in the web app (`Administra
 | `run` | Run a stage, [schedule](processing-service.md#scheduled-runs) its run or cancel a scheduled run (also one of another user), remove it from the queue of the processing service, reset the status of a stage, reset the last finished stage, reset the status of the deployment, include or exclude objects | stage (reset of the deployment status and objects: workflow) |
 | `change check error` | Turn the error check of a step on or off | stage |
 | `cancel workflow` | Cancel a deployment | workflow |
+| `delete workflow` | [Delete](features/web-ui-list-actions.md) a finished or canceled deployment without a change for 6 months (`C_DELETE_MIN_AGE_MONTHS`), with its history and files (needs a recent code of the two-factor authentication) | workflow |
 | `edit-custom-data` | Edit the [editable fields](workflow.md#editable-custom-fields) of the custom data | workflow |
 | `edit-current-workflow` | Change a deployment which is under way: the [properties of its objects](features/object-properties-in-web-app.md) (needs a recent code of the two-factor authentication) | workflow |
 | `4-eyes check` | Approve a stage with `four_eyes_check` before it runs ([four-eyes check](#four-eyes-check)) | general, workflow, stage |
@@ -118,7 +119,7 @@ Administrators maintain users, roles and permissions in the web app (`Administra
     },
     "admin": {
       "permissions": {
-        "general": ["admin", "read", "start workflow", "run", "change check error", "cancel workflow", "edit-custom-data", "edit-current-workflow"]
+        "general": ["admin", "read", "start workflow", "run", "change check error", "cancel workflow", "delete workflow", "edit-custom-data", "edit-current-workflow"]
       }
     }
   }

@@ -30,6 +30,7 @@ class Setting:
 EDITABLE: dict[str, Setting] = {s.name: s for s in [
     Setting('C_RETENTION_DAYS', 'int', "Remove finished and canceled deployments after this many days without change. 0: never"),
     Setting('C_RETENTION_ARCHIVE', 'bool', "Archive a deployment in var/archive/ before it's removed"),
+    Setting('C_DELETE_MIN_AGE_MONTHS', 'int', "A finished or canceled deployment can be deleted in the deployment list after this many months without change. 0: at once"),
     Setting('C_SCHEDULE_MAX_DELAY_MINUTES', 'number', "A scheduled run which would start more minutes late isn't run"),
     Setting('C_MAX_PARALLEL_STEPS', 'int', "Steps of a parallel group which run at the same time (from the next group)"),
     Setting('C_SERVICE_MAX_PARALLEL_JOBS', 'int', "Stages which the processing service runs at the same time"),

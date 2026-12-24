@@ -1414,6 +1414,12 @@ html .ir-code pre[class*=language-] {
     cursor: pointer;
 }
 
+.ir-list-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ir-space-2);
+}
+
 /* Admin pages (docs/features/web-ui-admin-pages.md) */
 .ir-settings-tabs {
     margin-bottom: var(--ir-space-4);

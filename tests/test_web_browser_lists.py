@@ -5,6 +5,7 @@ Skipped if Playwright or its Chromium is not installed, see tests/browser_tools.
 import pytest
 
 from browser_tools import open_page, wait_until
+from test_data_retention import make_old
 from test_lists import LIST_WORKFLOWS, insert_objects
 from web_server import Web_Server
 
@@ -26,7 +27,7 @@ def boss(server):
 
 
 def versions(page) -> list[str]:
-    return page.locator('#deployments tbody tr td:first-child').all_inner_texts()
+    return page.locator('#deployments tbody tr td:nth-child(2)').all_inner_texts()
 
 
 
@@ -54,12 +55,77 @@ def test_filter_sort_and_open_deployments(server, browser_context, boss):
 
         # A click on the row (not on the link) opens the deployment
         with page.expect_navigation():
-            page.locator('#deployments tbody tr td:nth-child(3)').first.click()
+            page.locator('#deployments tbody tr td:nth-child(4)').first.click()
         assert page.url.endswith(f"/show_details/{deployments[0]}")
 
         watch.assert_clean()
     finally:
         for deployment in deployments:
+            boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
+def test_cancel_and_delete_the_selected_deployments(server, browser_context, boss):
+    """docs/features/web-ui-list-actions.md"""
+
+    old, ready, other = [boss.create_deployment('queue_wf') for _ in range(3)]
+    boss.post(f"/api/cancel_deployment/{old}")
+    make_old(server, old)
+    try:
+        page, watch = open_page(browser_context, server, '/project/queue')
+        cancel = page.locator('[data-action="cancel-deployments"]')
+        delete = page.locator('[data-action="delete-deployments"]')
+
+        def select(version: int) -> None:
+            page.locator('#deployments tbody tr', has_text=f"Version {version}").locator('input[type="checkbox"]').click()
+
+        # Nothing selected
+        assert cancel.get_attribute('aria-disabled') == delete.get_attribute('aria-disabled') == 'true'
+        assert delete.get_attribute('title') == 'Select deployments first'
+
+        # A click on the checkbox doesn't open the deployment. An open one can't be deleted, the reason is the tooltip
+        select(2)
+        assert page.url.endswith('/project/queue')
+        assert cancel.inner_text().strip() == 'Cancel (1)'
+        assert delete.get_attribute('aria-disabled') == 'true' and 'Only finished or canceled' in delete.get_attribute('title')
+
+        # The old canceled one is left out of the cancel, and named
+        select(1)
+        assert cancel.inner_text().strip() == 'Cancel (1)' and delete.inner_text().strip() == 'Delete (1)'
+        cancel.click()
+        assert page.locator('.swal2-title').inner_text() == 'Cancel 1 deployment?'
+        assert 'Version 1: Is already canceled' in page.locator('.swal2-html-container').inner_text()
+        # Not confirmed: nothing happens
+        page.locator('.swal2-cancel').click()
+        page.locator('.swal2-container').wait_for(state='detached')
+        assert watch.posts('/api/cancel_deployment/') == []
+
+        cancel.click()
+        with page.expect_navigation():
+            page.locator('.swal2-confirm').click()
+        page.wait_for_load_state('networkidle')
+        assert boss.get_deployment(ready)['general']['status'] == 'canceled'
+        assert boss.get_deployment(other)['general']['status'] != 'canceled'
+
+        # Another filter clears the selection: nothing is deleted which can't be seen
+        select(1)
+        page.locator('label[for="which-open"]').click()
+        assert delete.get_attribute('aria-disabled') == 'true'
+        page.locator('label[for="which-all"]').click()
+        assert delete.get_attribute('aria-disabled') == 'true'
+
+        select(1)
+        delete.click()
+        assert "can't be undone" in page.locator('.swal2-html-container').inner_text()
+        with page.expect_navigation():
+            page.locator('.swal2-confirm').click()
+        page.wait_for_load_state('networkidle')
+        assert versions(page) == ['Version 3', 'Version 2']
+        assert boss.get(f"/api/v2/deployments/{old}")[0] == 404
+
+        watch.assert_clean()
+    finally:
+        for deployment in [ready, other]:
             boss.post(f"/api/cancel_deployment/{deployment}")
 
 

@@ -23,6 +23,7 @@
           "run",
           "change check error",
           "cancel workflow",
+          "delete workflow",
           "edit-custom-data",
           "edit-current-workflow"
         ],

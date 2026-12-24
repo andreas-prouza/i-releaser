@@ -85,6 +85,7 @@ CHECKS: dict[str, Callable] = {
   'C_RETENTION_DAYS': _int(0),
   'C_RETENTION_ARCHIVE': _bool,
   'C_RETENTION_MAX_PER_RUN': _int(1),
+  'C_DELETE_MIN_AGE_MONTHS': _int(0),
   'C_LOG_MAX_MB': _int(0),
   'C_LOG_BACKUPS': _int(0),
   'C_2FA_POLICY': _one_of('off', 'optional', 'admins', 'required'),

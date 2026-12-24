@@ -433,6 +433,7 @@ def test_tokens_of_keys_json_are_taken_over_at_the_start():
 ENDPOINTS = [
     ('GET', '/api/v2/deployments/{id}', None),
     ('POST', '/api/v2/deployments/{id}/cancel', None),
+    ('DELETE', '/api/v2/deployments/{id}', None),
     ('POST', '/api/v2/deployments/{id}/reset', None),
     ('PATCH', '/api/v2/deployments/{id}/custom-data', {'fields': {'$.ticket': 'X'}}),
     ('PATCH', '/api/v2/deployments/{id}/objects', {'objects': [{'lib': 'L', 'name': 'N', 'type': 'T'}], 'ready': True}),
