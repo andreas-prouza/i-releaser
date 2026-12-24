@@ -41,7 +41,7 @@
 
 ## Set up
 
-Copy the template and protect it: it has the password of the mail server and the URLs of the webhooks (whoever knows a webhook URL can post to the channel).
+The notifications are optional: `setup3.13.sh` doesn't copy the template. Copy it, adapt it and protect it: it has the password of the mail server and the URLs of the webhooks (whoever knows a webhook URL can post to the channel).
 
 ```sh
 cp etc/examples/notifications.json etc/notifications.json
@@ -87,6 +87,7 @@ chmod 600 etc/notifications.json
 | `recipients` | E-mail channels only: addresses, `@creator` (who created the deployment), `@runner` (the user of the event: who ran the stage, canceled, changed the data), `@role:<name>` (all users of the role). The address of a user is `mail` in `etc/user_permissions.json` (*Mail* on the permissions page). Users without it are skipped |
 | `custom_data` | JSONPaths of custom data which are in the message. Nothing else of the custom data is sent |
 
+A channel which still has the mail server or the URL of the template isn't used ([why](../bugfixes/sample-notifications-are-sent.md)).
 Every rule which matches sends a message: two rules for the same channel send two.
 The file is checked when it changes; an invalid file turns the notifications off and is shown in the administration (`Administration` → `System` → `Notifications`) with the reason. There each channel has a button `Send test`.
 In VS Code, `docs/schema/notifications.schema.json` checks the file while you type (see [workflow](../workflow.md#check-the-files-in-the-editor)).

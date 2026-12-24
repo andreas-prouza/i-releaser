@@ -31,7 +31,7 @@ So one invalid file (a typo while editing) makes **every page** of the web app f
 
 ## Non-goals
 
-* Editing workflows in the web app
+* Editing workflows in the web app (since 4.3.0, the [setup page](setup-page.md) creates new files from a template)
 
 
 ## Decisions

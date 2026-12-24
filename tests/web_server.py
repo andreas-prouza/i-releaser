@@ -105,7 +105,8 @@ def copy_repository(target: str) -> None:
             if os.path.isfile(os.path.join(source_dir, file)):
                 shutil.copy(os.path.join(source_dir, file), os.path.join(target, *destination, file))
 
-    for file in [os.path.join('etc', 'workflow.json')]:
+    # Like setup3.13.sh, which doesn't copy the notifications
+    for file in [os.path.join('etc', 'workflow.json'), os.path.join('etc', 'notifications.json')]:
         if os.path.exists(os.path.join(target, file)):
             os.remove(os.path.join(target, file))
 

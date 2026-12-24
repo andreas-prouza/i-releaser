@@ -178,6 +178,7 @@ The event is written at once, not with the next save of the deployment. An inval
 ## Example scripts
 
 `setup3.13.sh` copies them from `scripts/examples/` to `scripts/`. Their step actions are in `etc/examples/default_step_action.json`.
+The workflows which use them are templates in `etc/examples/workflows/`: `Administration` → `Setup` creates your own [from them](installation.md#setup-page).
 They are examples: check and adapt them to your system before you use them.
 
 | Processing step | Function | What it does |
@@ -214,7 +215,7 @@ flowchart LR
 
 Set it up:
 
-1. Copy `scripts/examples/obi.py` to `scripts/` and `etc/examples/workflows/deploy_vscode_build.json` to `etc/workflows/` (a new installation has both). Restart the web app and the processing service.
+1. Copy `scripts/examples/obi.py` to `scripts/` (a new installation has it), and create the workflow from the template `deploy_vscode_build` in `Administration` → `Setup`, or copy `etc/examples/workflows/deploy_vscode_build.json` to `etc/workflows/`. If you give it another name, use it in step 2 too. Restart the web app and the processing service.
 2. Enter i-Releaser in `.obi/etc/deployment.toml` of your source repository:
 
    ```toml
@@ -250,7 +251,7 @@ How `DEPLOY` deploys an object:
 
 ### Rollback
 
-The workflow `rollback_deployment` ([template](../etc/examples/workflows/rollback_deployment.json)) undoes a deployment with the backup which `backup-old-objects` made before the objects were replaced. The [button on the deployment page](#scripts-of-custom-templates) starts it with `project` and `version` of the deployment.
+The workflow `rollback_deployment` ([template](../etc/examples/workflows/rollback_deployment.json)) undoes a deployment with the backup which `backup-old-objects` made before the objects were replaced. Create it from its template in `Administration` → `Setup`, or copy the file. The [button on the deployment page](#scripts-of-custom-templates) starts it with `project` and `version` of the deployment.
 
 1. `START` (`rollback-get-objects`): the rollback gets the objects of the original which were deployed (`restored`, `finished`) as its own objects. Exclude the ones which should stay.
 2. `ROLLBACK` (`rollback-restore`): restores each production library from the save file in the backup library of the original (`b` + id of the deployment). It runs on the system where the backup is (`host`, `execute_remote`).

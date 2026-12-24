@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{#-
+  Administration, part Setup (docs/features/setup-page.md): what is set up, what is missing and where it's changed.
+  Context: setup (setup_view.get_setup). Script: static/assets/js/pages/setup.js
+-#}
+
+{% from 'components/ui.html' import page_header, status_pill, empty_state %}
+{% from 'admin/settings-tabs.html' import settings_tabs, ADMINISTRATION %}
+
+{% block title %}Setup · Administration{% endblock %}
+{% block nav_active %}settings{% endblock %}
+
+{% block page_header %}{{ page_header('Administration', meta=ADMINISTRATION) }}{% endblock %}
+
+{% block content %}
+
+{{ settings_tabs('setup') }}
+
+{%- set KINDS = {'directory': 'Directory', 'script': 'Script', 'host': 'Target system'} %}
+
+<div class="ir-settings">
+
+    {%- for group in setup.groups %}
+    <section class="ir-card ir-section" aria-labelledby="setup-{{ group.id }}-title">
+        <div class="ir-section-head"><h2 id="setup-{{ group.id }}-title">{{ group.title }}</h2></div>
+        <ul class="ir-setup-list">
+            {%- for item in group['items'] %}
+            <li data-setup-item="{{ item.id }}" data-status="{{ item.status }}">
+                <span class="ir-setup-status">{{ status_pill(item.status) }}</span>
+                <div class="ir-setup-text">
+                    <strong>{{ item.title }}</strong>
+                    <div>{{ item.text }}</div>
+                    {%- if item.details %}
+                    <ul>{% for detail in item.details %}<li>{{ detail }}</li>{% endfor %}</ul>
+                    {%- endif %}
+                </div>
+                {%- if item.link %}
+                <a class="btn btn-sm btn-outline-secondary" href="{{ item.link[0] }}">{{ item.link[1] }}</a>
+                {%- endif %}
+            </li>
+            {%- endfor %}
+        </ul>
+    </section>
+    {%- endfor %}
+
+    <section class="ir-card ir-section" aria-labelledby="setup-checks-title">
+        <div class="ir-section-head">
+            <h2 id="setup-checks-title">Checks</h2>
+            {%- if setup.checks %}
+            <div class="ir-section-actions">
+                <button type="button" class="btn btn-sm btn-primary" data-action="run-setup-checks"><i class="bi bi-play-fill" aria-hidden="true"></i> <span>Run checks</span></button>
+            </div>
+            {%- endif %}
+        </div>
+        {%- if setup.checks %}
+        <div class="table-responsive">
+            <table class="table table-sm ir-setup-checks">
+                <thead><tr><th>Status</th><th>Type</th><th>Name</th><th>Used by</th><th>Result</th></tr></thead>
+                <tbody id="setup-checks" aria-live="polite">
+                {%- for check in setup.checks %}
+                    <tr data-check="{{ check.kind }}" data-status="{{ check.status }}"><td>{{ status_pill(check.status) }}</td><td>{{ KINDS[check.kind] }}</td><td class="ir-mono">{{ check.name }}</td><td>{{ check.used_by }}</td><td>{{ check.text | or_dash }}</td></tr>
+                {%- endfor %}
+                </tbody>
+            </table>
+        </div>
+        {%- else %}
+        {{ empty_state('Nothing to check: the workflows use no directories, scripts or target systems', icon='list-check') }}
+        {%- endif %}
+        <p class="ir-reason mb-0">The checks look for the directories, load the scripts and log in to the target systems with <code>ssh</code>, as the user <code>{{ setup.os_user }}</code> of the web app.
+            {%- if setup.service_mode %} The stages run in the processing service: if it runs as another user, its access may be different.{% endif %}
+            A script which has been changed is only loaded again after a restart of the web app.</p>
+    </section>
+
+    <section class="ir-card ir-section" aria-labelledby="setup-template-title">
+        <div class="ir-section-head"><h2 id="setup-template-title">Create a workflow from a template</h2></div>
+        <form id="workflow-form" class="ir-setup-form" autocomplete="off">
+            <div>
+                <label class="form-label" for="workflow-template">Template</label>
+                <select class="form-select form-select-sm" id="workflow-template">
+                    {%- for template in setup.templates %}
+                    <option value="{{ template.name }}">{{ template.name }}</option>
+                    {%- endfor %}
+                </select>
+                <div class="form-text" id="workflow-stages"></div>
+            </div>
+            <div id="workflow-fields" class="ir-setup-fields"></div>
+            <div>
+                <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye" aria-hidden="true"></i> Preview</button>
+            </div>
+        </form>
+        <div id="workflow-error" class="alert alert-danger mt-3 mb-0" role="alert" hidden></div>
+        <div id="workflow-preview" class="mt-3" hidden>
+            <div id="workflow-warnings" class="alert alert-warning" role="status" hidden></div>
+            <div class="ir-code">
+                <pre class="ir-setup-json" tabindex="0" aria-label="The new workflow"><code></code></pre>
+                <button type="button" class="ir-copy" data-copy aria-label="Copy the workflow" title="Copy the workflow"><i class="bi bi-copy" aria-hidden="true"></i></button>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary mt-3" data-action="create-workflow"><i class="bi bi-plus-lg" aria-hidden="true"></i> Create workflow</button>
+        </div>
+        <p class="ir-reason mt-3 mb-0">Stages, steps and commands are those of the template. Change them afterwards in the file of the workflow (<code>docs/workflow.md</code>). An existing workflow is never changed here.</p>
+    </section>
+
+    {%- if setup.test %}
+    <section class="ir-card ir-section" aria-labelledby="setup-test-title">
+        <div class="ir-section-head">
+            <h2 id="setup-test-title">Test deployment</h2>
+            <div class="ir-section-actions">
+                <button type="button" class="btn btn-sm btn-primary{% if setup.test.reason %} ir-not-allowed{% endif %}" data-action="start-test-deployment"
+                    {%- if setup.test.reason %} aria-disabled="true" title="{{ setup.test.reason }}"{% endif %}><i class="bi bi-play-fill" aria-hidden="true"></i> Start
+                    {%- if setup.test.reason %}<span class="visually-hidden"> ({{ setup.test.reason }})</span>{% endif %}</button>
+            </div>
+        </div>
+        <p class="mb-0">Creates a deployment of the workflow <code>{{ setup.test.workflow }}</code> in the project <code>{{ setup.test.project }}</code> and runs its first stage. It only writes texts to its log and changes nothing on the system.
+            {%- if setup.test.reason %} <span class="ir-reason">{{ setup.test.reason }}.</span>{% endif %}</p>
+    </section>
+    {%- endif %}
+</div>
+
+<script type="application/json" id="workflow-templates">{{ setup.templates | tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', path='assets/js/pages/setup.js') }}"></script>
+{% endblock %}

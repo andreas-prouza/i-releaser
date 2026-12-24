@@ -18,7 +18,7 @@ from modules.db import app_sqlite
 EVENTS = ['login', 'login_failed', 'login_blocked', 'login_unblocked', 'logout',
           'token_created', 'token_deleted', 'token_revoked',
           '2fa_enabled', '2fa_disabled', '2fa_reset', '2fa_recovery_codes',
-          'permissions_changed', 'setting_changed', 'log_viewed', 'data_removed']
+          'permissions_changed', 'setting_changed', 'log_viewed', 'data_removed', 'workflow_created']
 
 FIRST_HASH = '0' * 64
 

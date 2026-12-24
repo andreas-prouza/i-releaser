@@ -50,7 +50,8 @@ def users(tmp_path, monkeypatch):
     monkeypatch.setattr(constants, 'C_USER_PERMISSIONS', str(path))
     permission_config.PermissionKonfig.check_reload(force=True)
     yield
-    monkeypatch.undo()
+    # The next test starts without users. Not with the file of the installation: a fresh checkout (CI) has none
+    path.write_text(json.dumps({'users': {}, 'roles': {}}))
     permission_config.PermissionKonfig.check_reload(force=True)
 
 
@@ -445,6 +446,53 @@ def test_settings_status_without_secrets(config, webhook, tmp_path):
     assert status['channels'][0]['rules'] == 1
     if os.name == 'posix':
         assert status['readable_by_others']
+
+
+
+def read_template() -> dict:
+    with open(os.path.join(constants.C_LOCAL_BASE_DIR, 'etc', 'examples', 'notifications.json')) as f:
+        return json.load(f)
+
+
+
+def test_nothing_is_sent_to_the_addresses_of_the_template(config, webhook, monkeypatch, user, users):
+    """An unchanged copy of the template: setup3.13.sh made one until 4.2.1 (docs/bugfixes/sample-notifications-are-sent.md)"""
+
+    calls = []
+    monkeypatch.setattr(notifications.requests, 'post', lambda url, **kwargs: calls.append(url))
+    monkeypatch.setattr(notifications.smtplib, 'SMTP', lambda host, *args, **kwargs: calls.append(host))
+
+    template = read_template()
+    template['rules'].append({'events': ['deployment_finished'], 'channel': 'mail', 'recipients': ['ops@example.com']})
+    config(template)
+
+    assert all(notifications.is_sample(channel) for channel in template['channels'].values()), 'SAMPLE_ADDRESSES has to contain those of the template'
+    assert notifications.notify(hooks.Event.DEPLOYMENT_FINISHED, deployment()) == 0
+    assert notifications.notify(hooks.Event.STAGE_FAILED, deployment(), stage()) == 0
+    assert outbox() == []
+    for channel in ['mail', 'teams']:
+        with pytest.raises(notifications.Notification_Config_Error, match='sample address'):
+            notifications.send_test(channel, 'ops@example.com')
+    assert [channel['is_sample'] for channel in notifications.get_status()['channels']] == [True, True]
+
+    # Written to the outbox by an older version
+    notification_data.add([{'event': 'deployment_finished', 'meta_file_id': 7, 'channel': 'teams', 'recipients': [], 'message': {'title': 'x'}}])
+    notifications.deliver_due()
+    assert [(row['status'], 'sample address' in row['last_error']) for row in outbox()] == [('failed', True)]
+    assert calls == []
+
+
+def test_an_adapted_channel_of_the_template_is_used(config, webhook, user, users):
+
+    template = read_template()
+    template['channels']['teams']['url'] = webhook.channel('teams')['url']
+    config(template)
+
+    # The rule of the mail channel matches too, but it still has the sample address
+    assert notifications.notify(hooks.Event.STAGE_FAILED, deployment(), stage()) == 1
+    notifications.deliver_due()
+    assert [(row['channel'], row['status']) for row in outbox()] == [('teams', 'sent')]
+    assert len(webhook.requests) == 1
 
 
 

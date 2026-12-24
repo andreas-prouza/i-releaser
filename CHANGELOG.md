@@ -8,9 +8,15 @@
 * Template for the deployment of a VS Code build (OBI): `scripts/examples/obi.py` and the workflow `etc/examples/workflows/deploy_vscode_build.json`. The objects come from the compile list which the OBI extension sends ([how](docs/scripts.md#deployment-of-a-vs-code-build))
 * Data retention: the events of a removed deployment are removed with it; the archive contains them (`events.json`)
 * [Cancel and delete in the deployment list](docs/features/web-ui-list-actions.md): select deployments and cancel or delete them together. Only finished or canceled deployments without a change for 6 months (`C_DELETE_MIN_AGE_MONTHS`, also in `Administration` → `Settings`) can be deleted, with the new permission `delete workflow`; the newest finished one of a project stays. Web API v2: `DELETE /api/v2/deployments/{id}`
+* New installation: `setup3.13.sh` asks for the [first administrator](docs/permissions.md#first-administrator) (or `--admin USER`), so no file has to be edited before the first login. The templates have no sample user anymore. Without an administrator, the login page shows the command to add one
+* [Setup page](docs/installation.md#setup-page) (`Administration` → `Setup`): what is set up, what is missing and where to change it; checks of directories, scripts and target systems (`ssh`); a new workflow from a template; a test deployment. New installations get only the workflow `parallel_example`, the others are templates there ([details](docs/features/setup-page.md))
+* `setup3.13.sh` also runs in QSH: it didn't find Python there
+* Notifications: installations which never set them up sent finished deployments and failed stages to the sample Teams address of the template, because `setup3.13.sh` copied it with its active rules. It isn't copied anymore, and nothing is sent to a sample address ([details](docs/bugfixes/sample-notifications-are-sent.md))
+* Audit log: the unblock of a login on the command line records the user who runs the command, not `LOGNAME` (in QSH it can be another user)
 
 ## Before you update to 4.3.0
 
+* Open `Administration` → `Setup` after the update: it warns if you still have the sample user `myuser` (with `admin`), sample values in a workflow or sample addresses in `etc/notifications.json`. If you don't use the notifications, delete this file: it doesn't come back with the next update
 * Nobody has the new permission `delete workflow`, also not admins: grant it in `Administration` → `Permissions`
 * The database update adds the table `object_events` and the column `meta_files.rollback_of`. Deployments made before keep their history, but have no events
 * If you use the example scripts `save_objects.py` or `backup_old_objects.py` in `scripts/`: copy them again from `scripts/examples/` (objects with `$` in their name)

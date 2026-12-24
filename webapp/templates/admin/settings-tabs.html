@@ -6,7 +6,7 @@
 {% macro settings_tabs(active) -%}
 <nav aria-label="Administration">
     <ul class="nav nav-tabs ir-settings-tabs">
-        {%- for name, url, text in [('general', '/settings', 'System'), ('configuration', '/settings/configuration', 'Settings'), ('processing', '/settings/processing', 'Processing'), ('permissions', '/settings/permissions', 'Permissions'), ('security', '/settings/security', 'Security'), ('audit', '/settings/audit', 'Audit')] %}
+        {%- for name, url, text in [('general', '/settings', 'System'), ('setup', '/settings/setup', 'Setup'), ('configuration', '/settings/configuration', 'Settings'), ('processing', '/settings/processing', 'Processing'), ('permissions', '/settings/permissions', 'Permissions'), ('security', '/settings/security', 'Security'), ('audit', '/settings/audit', 'Audit')] %}
         <li class="nav-item"><a class="nav-link{% if name == active %} active{% endif %}" href="{{ url }}"{% if name == active %} aria-current="page"{% endif %}>{{ text }}</a></li>
         {%- endfor %}
     </ul>

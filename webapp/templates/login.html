@@ -5,6 +5,8 @@
   redirects to the page the login was shown for (routes.get_next_url). The limits of the login form: docs/technik.md#known-vulnerabilities
 -#}
 
+{% from 'components/ui.html' import code_block %}
+
 {% block title %}Log in{% endblock %}
 
 {% block content %}
@@ -19,6 +21,13 @@
     {% if error_text is not none %}
     <div class="alert alert-danger" role="alert">
         <i class="bi bi-exclamation-octagon" aria-hidden="true"></i> {{ error_text }}
+    </div>
+    {% endif %}
+
+    {% if admin_command %}
+    <div class="alert alert-warning" role="alert" data-no-administrator>
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> i-Releaser has no administrator yet. Add one on the server, in the directory of i-Releaser:
+        {{ code_block(admin_command ~ ' USER') }}
     </div>
     {% endif %}
 

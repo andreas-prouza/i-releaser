@@ -4,7 +4,7 @@
   The deployments of a project (docs/features/web-ui-lists.md#deployments).
   Context: project, projects ([{name, open}]), rows (routes.deployment_list), startable (workflows for the start dialog),
   action_reasons ({cancel, delete}: why the user may do it for none of them, or None),
-  see docs/features/web-ui-list-actions.md.
+  see docs/features/web-ui-list-actions.md. show_setup: no deployment at all yet, and the user is an administrator.
   Script: static/assets/js/pages/deployments.js
 -#}
 
@@ -61,6 +61,9 @@
     <table id="deployments" class="table table-hover"></table>
     {%- else %}
     {{ empty_state('No deployments in this project yet', icon='rocket-takeoff') }}
+    {%- if show_setup %}
+    <p class="text-center"><a class="btn btn-sm btn-outline-primary" href="/settings/setup" data-setup-link><i class="bi bi-list-check" aria-hidden="true"></i> Set up i-Releaser</a></p>
+    {%- endif %}
     {%- endif %}
 </section>
 

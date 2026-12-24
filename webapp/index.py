@@ -28,7 +28,7 @@ logging.debug(f"{sys.path=}")
 # Custom modules
 from routes import api_v2, mcp, routes, initial
 from web_modules import admin_view
-from modules import settings_check
+from modules import first_admin, settings_check
 from modules.db import audit_data, notification_data
 from modules import notifications, retention, web_settings
 from etc import constants
@@ -90,6 +90,9 @@ async def lifespan(app: FastAPI):
     # An invalid setting stops the start with a message (docs/features/core-redesign.md, step 7)
     settings_check.check_at_start()
     app_login.check_login_settings()
+
+    if first_admin.is_missing():
+        logging.warning(f"There is no administrator yet: nobody can set up i-Releaser in the web app. Add one with: {first_admin.COMMAND} USER")
 
     if constants.C_CSP_REPORT_ONLY:
         logging.warning("C_CSP_REPORT_ONLY is set: the Content-Security-Policy is only reported, not enforced. Move your custom templates to script files and remove it.")
@@ -196,6 +199,7 @@ app.add_api_route('/settings/security', routes.show_security, methods=['GET'])
 app.add_api_route('/settings/configuration', routes.show_configuration, methods=['GET'])
 app.add_api_route('/settings/audit', routes.show_audit, methods=['GET'])
 app.add_api_route('/settings/audit.csv', routes.download_audit, methods=['GET'])
+app.add_api_route('/settings/setup', routes.show_setup, methods=['GET'])
 
 
 app.add_api_route('/show_details/{meta_file_id}', routes.show_details_by_id, methods=['GET', 'POST'])
@@ -222,6 +226,10 @@ app.add_api_route('/api/set_processing_mode/{mode}', routes.set_processing_mode,
 app.add_api_route('/api/processing_service/{action}', routes.control_processing_service, methods=['POST'])
 app.add_api_route('/api/settings/{name}', routes.change_setting, methods=['POST'])
 app.add_api_route('/api/settings/{name}', routes.reset_setting, methods=['DELETE'])
+app.add_api_route('/api/setup/checks', routes.run_setup_checks, methods=['POST'])
+app.add_api_route('/api/setup/workflow', routes.create_workflow, methods=['POST'])
+app.add_api_route('/api/setup/workflow/preview', routes.preview_workflow, methods=['POST'])
+app.add_api_route('/api/setup/test_deployment', routes.start_test_deployment, methods=['POST'])
 app.add_api_route('/api/set_service_auto_start/{enabled}', routes.set_service_auto_start, methods=['POST'])
 app.add_api_route('/api/edit_custom_data/{meta_file_id}', routes.edit_custom_data, methods=['POST'])
 

@@ -32,7 +32,7 @@
 
 ## Non-goals
 
-* An editor for workflows in the web app.
+* An editor for workflows in the web app (since 4.3.0, the [setup page](setup-page.md) creates new files from a template).
 
 
 ## Decisions (2026-11-24)

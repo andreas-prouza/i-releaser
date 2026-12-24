@@ -54,6 +54,12 @@ STATUS = {view.value: view for view in [
     _view('backuped', 'success', 'check-lg', 'backed up'),
     _view('restored', 'success', 'check-lg'),
     _view('builded', 'success', 'check-lg', 'built'),
+
+    # Points of the setup page (docs/features/setup-page.md)
+    _view('ok', 'success', 'check-lg'),
+    _view('open', 'danger', 'exclamation-lg'),
+    _view('warning', 'queued', 'exclamation-triangle'),
+    _view('not checked', 'neutral', 'dash-lg'),
 ]}
 
 UNKNOWN_ICON = 'dot'

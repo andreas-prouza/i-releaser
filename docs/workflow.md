@@ -26,6 +26,7 @@ Each workflow is a JSON file in `etc/workflows/`.
 * Each file is checked when it's read. An invalid file is left out, the other workflows keep working. Users with `admin` see it with its error on the page `Workflows`.
 * The definition of the workflow is stored with each deployment when it's created. Changes only affect new deployments.
 * `etc/workflow.json` with a list of workflows still works, but it's deprecated.
+* `Administration` → `Setup` creates a new file [from a template](installation.md#setup-page). Existing files are only changed with an editor.
 
 Example with a build, a test and a production stage:
 

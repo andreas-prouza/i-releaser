@@ -153,7 +153,7 @@ def main(args: list[str]) -> int:
     Unblocks the user and the codes of the two-factor authentication. Recorded in the audit log.
     """
 
-    import getpass
+    from modules import current_user
     from modules.db import audit_data
 
     if not args:
@@ -176,7 +176,7 @@ def main(args: list[str]) -> int:
         print(f"User {user} had no failed logins")
         return 0
 
-    audit_data.add('login_unblocked', object=user, details={'source': 'command line', 'os_user': getpass.getuser()})
+    audit_data.add('login_unblocked', object=user, details={'source': 'command line', 'os_user': current_user.get_os_user()})
     print(f"User {user} is unblocked. Use the right password: after {constants.C_LOGIN_MAX_FAILURES} wrong ones it's blocked again.")
     return 0
 

@@ -21,6 +21,22 @@ After too many failed logins further logins are blocked: those of a user until a
 A session ends one hour after the last request, and after 12 hours in any case. Log out with the button in the navigation.
 
 
+## First administrator
+
+`setup3.13.sh` asks for the IBM i user of the first administrator and suggests the user who runs it. The user gets the role `admin` and adds the others in the web app. Later, or in a shell without input:
+
+```bash
+cd /apps/i-releaser
+./setup3.13.sh --admin USER                       # during the setup
+.venv/bin/python -m modules.first_admin USER      # afterwards
+```
+
+* Only possible as long as nobody has `admin`: an existing administrator is never changed. Until then, the login page shows the command.
+* The sample user `myuser` of older versions is removed. If you still have it, `Administration` → `Setup` warns: an IBM i profile with this name would be an administrator.
+
+See [feature](features/first-admin-in-setup.md).
+
+
 ## Two-factor authentication
 
 The login can also need a code of an authenticator app (Microsoft Authenticator, Google Authenticator, FreeOTP, ...), see [feature](features/two-factor-authentication.md).
@@ -28,7 +44,7 @@ The login can also need a code of an authenticator app (Microsoft Authenticator,
 * **Set up:** `My account` → `Two-factor authentication` → `Set up`: scan the QR code with the app, enter the code it shows. You get 10 recovery codes: each logs in once without the app (e.g. a lost phone). Keep them in a safe place.
 * **Log in:** user, password and the current code of the app (or a recovery code) in the field `Code`. The code is checked before the password goes to the IBM i: a wrong code doesn't count for `QMAXSIGN`.
 * **Policy** `C_2FA_POLICY` in `etc/settings.py`: `off`, `optional` (each user decides, the default), `admins` (required for users with `admin`, recommended), `required` (all users). A user who needs it and hasn't set it up can only set it up after the login. If the policy is loosened (restart of the web app) or the user loses `admin`, this ends with the next request, without a new login.
-* **Confirm with a code:** creating an API token, changing permissions or settings, unblocking a login and resetting the two-factor authentication of a user need a code entered in the last `C_2FA_STEP_UP_MINUTES` (10). The page asks for it.
+* **Confirm with a code:** creating an API token, changing permissions or settings, creating a workflow from a template, unblocking a login and resetting the two-factor authentication of a user need a code entered in the last `C_2FA_STEP_UP_MINUTES` (10). The page asks for it.
 * **Lost phone and recovery codes:** an admin resets the two-factor authentication of the user (`Administration` → `Security` → `Two-factor authentication` → `Reset`). The user can log in with the password and sets it up again.
 * After `C_2FA_MAX_FAILURES` (5) wrong codes within `C_LOGIN_BLOCK_MINUTES` no code of the user is accepted for this time.
 
@@ -59,7 +75,7 @@ Administrators maintain users, roles and permissions in the web app (`Administra
 
 | Permission | Allows | Checked per |
 |---|---|---|
-| `admin` | `Administration`: maintain users, roles and permissions; state of the processing service; logs of the web app (menu `Logs`); errors of workflow files | general |
+| `admin` | `Administration`: maintain users, roles and permissions; [setup page](installation.md#setup-page) with its checks and new workflows from a template; state of the processing service; logs of the web app (menu `Logs`); errors of workflow files | general |
 | `read` | See the deployments and objects of the workflow, its definition, logs and activity history | workflow |
 | `start workflow` | Create deployments of the workflow (web app and Web API) | workflow |
 | `run` | Run a stage, [schedule](processing-service.md#scheduled-runs) its run or cancel a scheduled run (also one of another user), remove it from the queue of the processing service, reset the status of a stage, reset the last finished stage, reset the status of the deployment, include or exclude objects | stage (reset of the deployment status and objects: workflow) |
@@ -145,7 +161,7 @@ The permission `deploy` of older versions has no effect and isn't offered anymor
 
 ## Audit log
 
-`Administration` → `Audit` (permission `admin`) shows who did what: logins (also failed and blocked ones), logouts, API tokens, two-factor authentication, permission changes (what has been added and removed), settings, viewed logs, and the actions on deployments. Export as CSV.
+`Administration` → `Audit` (permission `admin`) shows who did what: logins (also failed and blocked ones), logouts, API tokens, two-factor authentication, permission changes (what has been added and removed), settings, workflows created from a template, viewed logs, and the actions on deployments. Export as CSV.
 The entries can't be changed without notice: each contains a hash of the one before, the page shows a warning if an entry has been changed or deleted.
 `C_AUDIT_RETENTION_DAYS` (730) keeps them; `C_AUDIT_FILE` writes each event as a JSON line into a file too, e.g. for a SIEM. See [feature](features/audit-log.md).
 

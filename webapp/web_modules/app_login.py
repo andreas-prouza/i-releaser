@@ -26,8 +26,6 @@ LOGIN_BLOCKED_TEXT = LOGIN_FAILED_TEXT
 COOKIE_NEEDS_HTTPS_TEXT = ("The login can't work with this address: it uses plain HTTP, and i-Releaser only sends its session cookie over HTTPS. "
                            "Open i-Releaser with https://, or ask an administrator to set C_COOKIE_SECURE = False in webapp/etc/global_cfg.py.")
 
-_USER_PROFILE = re.compile(r'[A-Za-z$#@][A-Za-z0-9$#@_]{0,9}')
-
 # The last use of a token isn't more exact than this
 KEY_LAST_USED_INTERVAL_SECONDS = 60
 
@@ -60,7 +58,7 @@ def get_connection_string(user: str, password: str) -> str:
 def is_user_allowed_to_login(user: str, password: str) -> bool:
     """Checks everything which can be checked without trying to connect. Each failed connect counts for the IBM i profile."""
 
-    if not _USER_PROFILE.fullmatch(user):
+    if not permission_config.is_user_profile(user):
         return False
 
     if any(ord(char) < 32 for char in password):

@@ -1,5 +1,6 @@
 import contextlib
 import logging
+import re
 import threading
 import time
 from typing import Dict, List
@@ -354,6 +355,8 @@ NOT_CHECKED = []
 
 MAX_NAME_LENGTH = 64
 
+_USER_PROFILE = re.compile(r'[A-Za-z$#@][A-Za-z0-9$#@_]{0,9}')
+
 # A version check and the change it allows happen together
 _CHANGE_THREAD_LOCK = threading.Lock()
 
@@ -408,6 +411,12 @@ def check_name(name, existing: list[str], what: str) -> str:
         raise errors.Conflict_Error(f"The {what} {name} exists already")
 
     return name.strip()
+
+
+
+def is_user_profile(name: str) -> bool:
+    """Whether it can be the name of an IBM i user profile. Only these can log in."""
+    return _USER_PROFILE.fullmatch(name) is not None
 
 
 

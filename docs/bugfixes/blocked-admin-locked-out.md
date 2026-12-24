@@ -31,3 +31,4 @@ which needs the `sqlite3` command (not always installed on IBM i) and isn't reco
 
 * In the module of the data (`login_failure_data`), like `python -m modules.db.app_sqlite`: no new directory for one command.
 * Whoever can run it can also change the database: the command doesn't ask for a permission.
+* Corrected 2026-12-24: the OS user in the audit log is the one the process runs as (`current_user.get_os_user`). Before, it was `LOGNAME`, which can be changed by the caller and can be another user in QSH on IBM i (seen: `QSECOFR`).

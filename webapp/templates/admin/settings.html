@@ -62,7 +62,7 @@
                 <tbody>
                 {%- for channel in notifications.channels %}
                     <tr>
-                        <td>{{ channel.name }}</td><td>{{ channel.type }}</td><td>{{ channel.destination }}</td><td>{{ channel.rules }}</td>
+                        <td>{{ channel.name }}</td><td>{{ channel.type }}</td><td>{{ channel.destination }}{% if channel.is_sample %} <span class="ir-reason">(sample address of the template: nothing is sent)</span>{% endif %}</td><td>{{ channel.rules }}</td>
                         <td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary" data-action="test-notification" data-channel="{{ channel.name }}" data-type="{{ channel.type }}" data-mail="{{ notifications.own_mail }}"><i class="bi bi-send" aria-hidden="true"></i> Send test</button></td>
                     </tr>
                 {%- endfor %}

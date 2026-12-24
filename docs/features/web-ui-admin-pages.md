@@ -93,7 +93,7 @@ Called `Administration` since 2026-11-24, its tab `General` is `System`, and the
 ## Non-goals
 
 * More settings in the web app (see [processing settings](processing-settings-in-web-app.md))
-* Editing workflow files in the web app
+* Editing workflow files in the web app (since 4.3.0, the [setup page](setup-page.md) creates new files from a template)
 * Following a log live
 * Deleting the tokens of other users
 

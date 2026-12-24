@@ -1435,6 +1435,62 @@ html .ir-code pre[class*=language-] {
     margin-bottom: 0;
 }
 
+/* Setup page (docs/features/setup-page.md) */
+.ir-setup-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ir-setup-list > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--ir-space-3);
+    padding: var(--ir-space-3) 0;
+    border-top: 1px solid var(--ir-border);
+}
+
+.ir-setup-list > li:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.ir-setup-status {
+    flex: 0 0 96px;
+}
+
+.ir-setup-text {
+    flex: 1 1 280px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ir-setup-text ul {
+    margin: var(--ir-space-1) 0 0;
+    padding-left: var(--ir-space-5);
+}
+
+.ir-setup-checks td:nth-child(n+3) {
+    overflow-wrap: anywhere;
+}
+
+.ir-setup-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ir-space-3);
+}
+
+.ir-setup-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--ir-space-3);
+}
+
+.ir-setup-json {
+    max-height: 50vh;
+}
+
 .ir-inline-form {
     display: flex;
     flex-wrap: wrap;

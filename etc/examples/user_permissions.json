@@ -1,18 +1,5 @@
 {
-  "users": {
-    "myuser": {
-      "roles": ["admin"],
-      "permissions": {
-        "general": [],
-        "workflows": {}
-      },
-      "detailed_infos": {
-        "description": "Replace this user by your IBM i user profile (lower case)",
-        "mail": "",
-        "extra": {}
-      }
-    }
-  },
+  "users": {},
   "roles": {
     "admin": {
       "permissions": {

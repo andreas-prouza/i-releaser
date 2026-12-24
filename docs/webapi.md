@@ -8,7 +8,7 @@
   * [Stages and steps](#stages-and-steps)
   * [API tokens](#api-tokens)
   * [Other endpoints](#other-endpoints)
-  * [Processing service](#processing-service), [settings and data retention](#settings-and-data-retention), [notifications](#notifications), [health check](#health-check), [MCP server](#mcp-server), [users and permissions](#users-and-permissions)
+  * [Processing service](#processing-service), [settings and data retention](#settings-and-data-retention), [setup page](#setup-page), [notifications](#notifications), [health check](#health-check), [MCP server](#mcp-server), [users and permissions](#users-and-permissions)
 * [Details](#details)
 * [Appendix: Web API v1 (deprecated)](#appendix-web-api-v1-deprecated)
 
@@ -186,6 +186,17 @@ Not part of v2 (yet): they keep their paths and aren't deprecated.
 | `POST` | `/api/settings/{name}` | `admin` | `{"value": 730}`: change a setting of the page `Administration` → `Settings`, stored in `etc/app.json` ([settings in the web app](features/settings-in-web-app.md)). Answer: `{"name", "value"}`. Step-up |
 | `DELETE` | `/api/settings/{name}` | `admin` | The value of `etc/settings.py` (or the default) counts again. Answer: `{"name", "value"}`. Step-up |
 | `POST` | `/api/retention/run` | `admin` | Remove the old deployments now, not only once a day ([data retention](features/data-retention.md)): `{"removed": ["erp 12", ...], "archived": [...], "errors": [...]}`. `409` if `C_RETENTION_DAYS` is 0. Step-up |
+
+### Setup page
+
+`Administration` → `Setup` ([setup page](installation.md#setup-page)).
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| `POST` | `/api/setup/checks` | `admin` | Check the directories, scripts and target systems of the workflows: `{"checks": [{"kind": "directory"\|"script"\|"host", "name", "status": "ok"\|"open", "text", "used_by", ...}]}`. `409` if they are already running |
+| `POST` | `/api/setup/workflow/preview` | `admin` | The workflow a template would give, nothing is written: `{"template": "deploy_2_test", "values": {"name": "erp_release", "project": "erp", "host": "prod400", "build_dir": "/home/build/erp", "remote_dir": "/home/deploy/erp"}}`, only the values which the template has. Answer: `{"workflow": {...}, "warnings": [...]}` |
+| `POST` | `/api/setup/workflow` | `admin`, session only | Write it to `etc/workflows/{name}.json`, same body. Answer: `{"name", "file"}`. `422` for an invalid value, `409` if the workflow or the file exists. Step-up |
+| `POST` | `/api/setup/test_deployment` | `admin`, `start workflow` and `run` | Create a deployment of `parallel_example` and run its first stage: `{"meta_file_id": 42}`. `404` without this workflow, `409` with the reason if it's not possible |
 
 ### Notifications
 

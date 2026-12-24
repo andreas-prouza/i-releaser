@@ -405,6 +405,14 @@ def get_rollback_links(meta_file_id: int) -> dict:
 
 
 
+def exists_any() -> bool:
+    """Whether there is a deployment in any project"""
+
+    with app_sqlite.get_db_connection() as conn:
+        return conn.execute("SELECT EXISTS (SELECT 1 FROM meta_files)").fetchone()[0] == 1
+
+
+
 def get_workflow_names() -> list[str]:
     """Names of all workflows which have deployments"""
 

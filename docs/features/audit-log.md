@@ -22,7 +22,7 @@
 ## Requirements
 
 1. New table `audit_log`: time (UTC), user (or `-`), client address, event, object (e.g. user name, setting, deployment id), details (JSON, without secrets), result (`ok`/`failed`).
-2. Events: `login`, `login_failed`, `login_blocked`, `login_unblocked`, `logout`, `token_created`, `token_deleted`, `token_revoked`, `2fa_enabled`, `2fa_disabled`, `2fa_reset`, `permissions_changed` (with the difference: added and removed permissions per user/role), `setting_changed` (old and new value), `log_viewed`.
+2. Events: `login`, `login_failed`, `login_blocked`, `login_unblocked`, `logout`, `token_created`, `token_deleted`, `token_revoked`, `2fa_enabled`, `2fa_disabled`, `2fa_reset`, `permissions_changed` (with the difference: added and removed permissions per user/role), `setting_changed` (old and new value), `log_viewed`, `workflow_created` (template and values, see [setup page](setup-page.md)).
 3. Actions on deployments stay in their history; the audit page also shows them (one view over both).
 4. Entries are only added; there is no function to change or delete them except the retention (requirement 6).
 5. Each entry contains the hash of the previous one (hash chain). A check on the audit page shows whether the chain is complete (detects deleted or changed rows, not a rewrite of the whole table).

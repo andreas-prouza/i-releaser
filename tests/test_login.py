@@ -1,5 +1,5 @@
 """The login with the password check: pyodbc is replaced by a stub which records the connection strings"""
-import os, subprocess, sys, threading, time
+import json, os, pwd, subprocess, sys, threading, time
 
 import pytest
 
@@ -282,8 +282,9 @@ def test_sign_on_without_answer_does_not_block_the_user(strict_server):
 #---------------------------------------------------------
 
 def run_unblock_command(server, *args) -> subprocess.CompletedProcess:
+    # QSH on IBM i may have another user in LOGNAME: the audit log needs the one who runs the command
     return subprocess.run([sys.executable, '-m', 'modules.db.login_failure_data', *args], cwd=server.directory,
-                          capture_output=True, text=True, timeout=60)
+                          capture_output=True, text=True, timeout=60, env={**os.environ, 'LOGNAME': 'qsecofr', 'USER': 'qsecofr'})
 
 
 def test_unblock_on_the_command_line(strict_server):
@@ -304,7 +305,9 @@ def test_unblock_on_the_command_line(strict_server):
 
     import sqlite3
     with sqlite3.connect(os.path.join(strict_server.directory, 'var', 'app.sqlite')) as conn:
-        assert conn.execute("SELECT user, object FROM audit_log WHERE event = 'login_unblocked'").fetchall() == [(None, 'boss')]
+        [(user, name, details)] = conn.execute("SELECT user, object, details FROM audit_log WHERE event = 'login_unblocked'").fetchall()
+    assert (user, name) == (None, 'boss')
+    assert json.loads(details) == {'source': 'command line', 'os_user': pwd.getpwuid(os.getuid()).pw_name}
 
     client = strict_server.client()
     client.login('boss', 'right')

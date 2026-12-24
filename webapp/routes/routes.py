@@ -12,15 +12,15 @@ from fastapi.responses import RedirectResponse, Response, StreamingResponse
 import etc.global_cfg as global_cfg
 from etc import constants
 
-from modules import current_user, errors, files, permissions, version
+from modules import current_user, errors, files, first_admin, permissions, version
 from modules import deploy_version, meta_file
 from modules import workflow, processing_service, processing_settings, json_path
 from modules.db import api_token_data, meta_file_data, meta_file_history_data, run_history_data, deploy_object_data, deployment_list_data, login_failure_data, user_mfa_data
-from modules import notifications, object_events, retention, totp, web_settings
+from modules import notifications, object_events, retention, setup_checks, totp, web_settings, workflow_template
 from modules.application import deployments, object_details
 
 from web_modules import http_functions, route_kind, server_sessions
-from web_modules import admin_view, app_login, audit, deployment_view, health, template_filters, two_factor
+from web_modules import admin_view, app_login, audit, deployment_view, health, setup_view, template_filters, two_factor
 from web_modules.status_view import get_status_view
 from modules import permission_config
 from modules.object_status import Status as Obj_Status
@@ -186,6 +186,8 @@ def deployment_list(request: Request, project: str):
 
     return http_functions.get_html_response(request, 'overview/list-deployments.html', sidebar=get_sidebar_data(request),
                                             project=project, projects=projects, rows=rows, startable=get_startable_workflows(project),
+                                            # A new installation (docs/features/setup-page.md, requirement 7)
+                                            show_setup=not rows and is_admin() and not meta_file_data.exists_any(),
                                             # Why the user may cancel or delete none of them, None if they may
                                             action_reasons={name: None if allowed[action] else get_missing_permission_text(action)
                                                             for name, action in [('cancel', permissions.PermissionAction.CANCEL_WORKFLOW),
@@ -379,7 +381,10 @@ async def login(request: Request):
     # Set by the login of this request (app_login.login), not stored in the session
     error_text = getattr(request.state, 'login_error', None)
 
-    return http_functions.get_html_response(request, 'login.html', sidebar=None, error_text=error_text, next_url=next_url)
+    # Nobody can set up i-Releaser yet: the page names the command (docs/features/first-admin-in-setup.md)
+    admin_command = first_admin.COMMAND if first_admin.is_missing() else None
+
+    return http_functions.get_html_response(request, 'login.html', sidebar=None, error_text=error_text, next_url=next_url, admin_command=admin_command)
 
 
 
@@ -748,6 +753,76 @@ def download_audit(request: Request):
 
     audit.record(request, 'log_viewed', object='audit', details={'download': True})
     return Response(content=output.getvalue(), media_type='text/csv; charset=utf-8', headers={'Content-Disposition': 'attachment; filename="i-releaser-audit.csv"'})
+
+
+
+@route_kind.read
+def show_setup(request: Request):
+    """Administration, part Setup: what is set up and what is missing (docs/features/setup-page.md)"""
+
+    permission_config.check_user_permission(permissions.PermissionAction.ADMIN)
+
+    return http_functions.get_html_response(request, 'admin/setup.html', sidebar=get_sidebar_data(request),
+                                            setup=setup_view.get_setup(current_user.get_user(), global_cfg.C_DEFAULT_PROJECT))
+
+
+
+@route_kind.write
+def run_setup_checks(request: Request):
+    """Runs the checks of the setup page. Writes nothing, but it starts ssh and loads the scripts."""
+
+    permission_config.check_user_permission(permissions.PermissionAction.ADMIN)
+
+    return http_functions.get_json_response({'status': 'success', 'checks': setup_view.add_views(setup_checks.run(workflow.Workflow.get_all_workflows_json()))})
+
+
+
+@route_kind.read
+def preview_workflow(request: Request, data: dict = Body(...)):
+    """The workflow which create_workflow would write. Body: {"template": ..., "values": {"name": ..., "project": ..., "host": ..., ...}}"""
+
+    permission_config.check_user_permission(permissions.PermissionAction.ADMIN)
+
+    definition = workflow_template.build(data.get('template'), data.get('values'))
+    workflow_template.check_new(definition['name'])
+
+    return http_functions.get_json_response({'status': 'success', 'workflow': definition, 'warnings': workflow_template.get_warnings(definition)})
+
+
+
+@route_kind.write
+def create_workflow(request: Request, data: dict = Body(...)):
+    """
+    Writes a new workflow file from a template (docs/features/setup-page.md#workflow-from-a-template). Body as in preview_workflow.
+    Only in the web app, not with a token, and with a recent code: a wrong target host sends the objects to another system.
+    """
+
+    permission_config.check_user_permission(permissions.PermissionAction.ADMIN)
+    two_factor.require_recent_code(request)
+
+    definition, file = workflow_template.create(data.get('template'), data.get('values'))
+    audit.record(request, 'workflow_created', object=definition['name'], details={'template': data['template'], 'file': file, 'values': data['values']})
+
+    return http_functions.get_json_response({'status': 'success', 'name': definition['name'], 'file': file})
+
+
+
+@route_kind.write
+def start_test_deployment(request: Request):
+    """Creates a deployment of the example workflow and runs its first stage"""
+
+    permission_config.check_user_permission(permissions.PermissionAction.ADMIN)
+
+    test = setup_view.get_test_deployment(current_user.get_user())
+    if test is None:
+        raise errors.Not_Found_Error(f"There is no workflow '{workflow_template.EXAMPLE}'")
+    if test['reason']:
+        raise errors.Conflict_Error(test['reason'])
+
+    mf = deployments.create_deployment(workflow_template.EXAMPLE)
+    deployments.run_stage(mf.id, next(stage.id for stage in mf.stages if stage.name == setup_view.FIRST_STAGE))
+
+    return http_functions.get_json_response({'status': 'success', 'meta_file_id': mf.id})
 
 
 

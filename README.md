@@ -63,18 +63,15 @@ cd i-releaser
 ./setup3.13.sh
 ```
 
-Then:
+It asks for the first administrator, your IBM i user profile (without a question: `./setup3.13.sh --admin USER`). Then:
 
-1. In `etc/user_permissions.json`, replace the sample user `myuser` by your IBM i user profile (lower case).
-2. Adapt the workflows in `etc/workflows/` (see [workflow configuration](docs/workflow.md)). The setup copied two samples there.
-3. Start the web app:
+1. Start the web app:
 
    ```bash
-   cd webapp
-   ./service start
+   webapp/service start
    ```
 
-4. The web app listens on `127.0.0.1:8080` (`webapp/etc/gunicorn.conf.py`), so it's only reachable on the IBM i itself.
+2. The web app listens on `127.0.0.1:8080` (`webapp/etc/gunicorn.conf.py`), so it's only reachable on the IBM i itself.
    For a first test, open an SSH tunnel from your PC and browse to `http://localhost:8080`:
 
    ```bash
@@ -82,7 +79,8 @@ Then:
    ```
 
    For regular use, put a [reverse proxy with HTTPS](docs/installation.md#reverse-proxy) in front of it.
-5. Log in with your IBM i user and password.
+3. Log in with your IBM i user and password.
+4. Open `Administration` → `Setup`. It shows what is still missing, starts a test deployment and creates your first [workflow](docs/workflow.md) from a template.
 
 The details (requirements, all configuration files, reverse proxy, backup) are in the [installation guide](docs/installation.md).
 

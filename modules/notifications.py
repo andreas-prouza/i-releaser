@@ -71,6 +71,13 @@ TITLES = {
     'test': 'Test message',
 }
 
+# The addresses of etc/examples/notifications.json, also of older versions: setup3.13.sh copied it with its active rules.
+# Nothing is ever sent to them (docs/bugfixes/sample-notifications-are-sent.md)
+SAMPLE_ADDRESSES = {
+    'smtp.example.com',
+    'https://prod-00.westeurope.logic.azure.com/workflows/your-workflow/triggers/manual/paths/invoke',
+}
+
 FILE_KEYS = {'$schema', 'description', 'channels', 'rules'}
 EMAIL_KEYS = {'type', 'description', 'host', 'port', 'tls', 'sender', 'user', 'password', 'password_env', 'timeout_seconds'}
 WEBHOOK_KEYS = {'type', 'description', 'url', 'format', 'timeout_seconds'}
@@ -127,6 +134,9 @@ def load_config() -> dict|None:
                 config = files.getJson(path, retry=True)
                 validate(config)
                 _Config.config = config
+                samples = [name for name, channel in config['channels'].items() if is_sample(channel)]
+                if samples:
+                    logging.warning(f"Nothing is sent with the channels {', '.join(samples)} of {path}: they still have the sample address of the template")
             except Exception as e:
                 _Config.error = str(e)
                 logging.error(f"Notifications are off: {path} is invalid: {e}")
@@ -136,6 +146,12 @@ def load_config() -> dict|None:
                 logging.warning(f"{path} can be read by other users, but it has passwords or webhook URLs: chmod 600 {path}")
 
         return _Config.config
+
+
+
+def is_sample(channel: dict) -> bool:
+    """The channel still has the mail server or the URL of the template"""
+    return (channel.get('host') if channel['type'] == 'email' else channel.get('url')) in SAMPLE_ADDRESSES
 
 
 
@@ -314,6 +330,9 @@ def notify(event: hooks.Event|str, meta_file: Meta_File, stage: Stage|None=None,
         for rule in config.get('rules', []):
 
             if not matches(rule, event, workflow, getattr(stage, 'name', None)):
+                continue
+
+            if is_sample(config['channels'][rule['channel']]):
                 continue
 
             is_email = config['channels'][rule['channel']]['type'] == 'email'
@@ -651,10 +670,14 @@ def deliver_due(limit: int=20) -> int:
 
     for row in rows:
         channel = config['channels'].get(row['channel'])
+        # Then another attempt doesn't help
+        is_unusable = channel is None or is_sample(channel)
 
         try:
             if channel is None:
                 raise Notification_Error(f"The channel '{row['channel']}' doesn't exist anymore in {constants.C_NOTIFICATIONS_CONFIG}")
+            if is_unusable:
+                raise Notification_Error(f"The channel '{row['channel']}' still has the sample address of the template")
 
             send(channel, row['message'], row['recipients'])
             notification_data.mark_sent(row['id'])
@@ -664,7 +687,7 @@ def deliver_due(limit: int=20) -> int:
             error = str(e)[:500]
             attempts = row['attempts'] + 1
 
-            if attempts > len(RETRY_DELAYS) or channel is None:
+            if attempts > len(RETRY_DELAYS) or is_unusable:
                 notification_data.mark_failed(row['id'], attempts, error)
                 logging.error(f"Notification {row['id']} ('{row['event']}', channel {row['channel']}) failed {attempts} times, it's not sent: {error}")
             else:
@@ -794,6 +817,8 @@ def send_test(channel_name: str, recipient: str|None=None, user: str|None=None) 
     channel = config['channels'].get(channel_name)
     if channel is None:
         raise Notification_Config_Error(f"There is no channel '{channel_name}'")
+    if is_sample(channel):
+        raise Notification_Config_Error(f"The channel '{channel_name}' still has the sample address of the template. Change it in {constants.C_NOTIFICATIONS_CONFIG}")
 
     message = {'event': 'test', 'title': TITLES['test'], 'user': user, 'time': notification_data.now(), 'url': get_url(),
                'details': f"A test of the channel '{channel_name}' of i-Releaser. If you can read it, the channel works."}
@@ -829,7 +854,7 @@ def get_status() -> dict:
             destination = f"{channel['format']}, {urlparse(channel['url']).hostname}"
 
         rules = sum(1 for rule in config.get('rules', []) if rule['channel'] == name)
-        channels.append({'name': name, 'type': channel['type'], 'destination': destination, 'rules': rules})
+        channels.append({'name': name, 'type': channel['type'], 'destination': destination, 'rules': rules, 'is_sample': is_sample(channel)})
 
     return {
         'file': constants.C_NOTIFICATIONS_CONFIG,

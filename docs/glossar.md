@@ -37,6 +37,7 @@ Each implementation adds the abbreviations and terms it introduces.
 | OIDC | OpenID Connect: single sign-on protocol of identity providers (e.g. Entra ID, Keycloak) |
 | PASE | Portable Application Solutions Environment: the AIX/Unix environment of IBM i (bash, Python). Command type `PASE` of a [step action](workflow.md#commands) |
 | PID | Process ID, e.g. of the processing service (`var/processing-service.pid`) |
+| QSH | Qshell: a shell of IBM i (`STRQSH`). It runs beside PASE and doesn't pass its `PATH` to PASE programs like Python |
 | QSYS | The library system of IBM i. Command type `QSYS` of a [step action](workflow.md#commands): a CL command |
 | RFC | Request for Comments: the standards of the internet, e.g. RFC 6238 (TOTP) |
 | RRN | Relative Record Number: position of a record in a table on IBM i. Used by the [DB deployment](db-deployment.md) to copy changes |
@@ -72,6 +73,7 @@ Each implementation adds the abbreviations and terms it introduces.
 | Deployment | One run of a workflow. Called *meta file* in the code and the API |
 | Event (object) | Something that happened to an object or a deployment: a status, included or excluded, an approval, what a check found. Table `object_events`, see [events of objects](features/object-events.md) |
 | Facade | A class which keeps an old interface and calls the new code; `Meta_File` for scripts after the [redesign of the core](features/core-redesign.md) |
+| First administrator | The user who gets the role `admin` in the setup script, before anybody can log in (see [permissions](permissions.md#first-administrator)) |
 | Four-eyes check | A second user has to approve before a stage with `four_eyes_check` runs ([feature](features/four-eyes-check.md), [permissions](permissions.md#four-eyes-check)) |
 | Hash chain | Each entry of a log contains the hash of the previous one, so a deleted or changed entry is detected (see [audit log](features/audit-log.md)) |
 | Heartbeat | Sign of life of a running job of the processing service, every `C_SERVICE_HEARTBEAT_INTERVAL` seconds |
@@ -101,10 +103,12 @@ Each implementation adds the abbreviations and terms it introduces.
 | Rollback | Undoing a deployment: a deployment of the workflow `rollback_deployment` restores the objects from the backup of the original, see [scripts](scripts.md#rollback) |
 | Route kind | Whether a route of the web app reads or writes, declared with `@route_kind.read` or `@route_kind.write` on its function. It decides the scope `read` of a token and the CSRF check, not the HTTP method (see [custom routes](scripts.md#read-or-write)) |
 | Run immediate | `run_immediate`: a stage runs by itself as soon as it becomes ready |
+| Sample value | Value of a template which has to be replaced, e.g. the target system `test400`. The [setup page](installation.md#setup-page) reports the workflows which still have one |
 | Scheduled run | Run of a stage at a date and time (`Run at…`, `run_at`), see [processing service](processing-service.md#scheduled-runs) |
 | Scope | What an [API token](permissions.md#api-tokens) may do: `read` (only routes which read, see route kind) or `write` |
 | Search text | `meta_files.search_text`: the values of the custom data as plain text, for the [search of deployments](mcp.md#find-a-deployment-by-ticket) (the custom data itself is compressed) |
 | Secure cookie | Cookie with the flag `Secure`: the browser stores and sends it only over HTTPS and for `http://localhost`. The session cookie has it with `C_COOKIE_SECURE = True` (see [installation](installation.md#production-checklist)) |
+| Setup page | `Administration` → `Setup`: what is set up, what is missing, checks, and new workflows from a template (see [installation](installation.md#setup-page)) |
 | Source library | `lib` of a deploy object: the library it comes from (development library). The library it goes to is the production library (`prod_lib`), or its mapping of the stage |
 | Stage | A part of the workflow, usually an environment or phase (`BUILD`, `TEST`, `PROD`), see [concepts](concepts.md#terms) |
 | State transition | A change of a status which is allowed by the status table of the [core redesign](features/core-redesign.md#target); written as one conditional SQL update |
@@ -114,6 +118,7 @@ Each implementation adds the abbreviations and terms it introduces.
 | Step-up | An action which needs a second factor entered a few minutes ago, even within a session (see [2FA](features/two-factor-authentication.md#step-up)) |
 | Streamable HTTP | Transport of [MCP](mcp.md) over HTTP: the client sends JSON-RPC with `POST` to one URL (e.g. `/mcp`) |
 | Sub-step | A step added by a script while it runs, e.g. one `CRTSAVF` per library |
+| Template (workflow) | Example workflow in `etc/examples/workflows/`, from which the [setup page](installation.md#setup-page) creates a new one |
 | Timeline | The events of one object in its deployment, newest first, in the dialog of the object: also the events of the deployment and of its rollbacks ([events of objects](features/object-events.md)) |
 | Toast | Short message in the corner of a page after an action, which disappears by itself |
 | Unified diff | Text format of the changes between two files: lines with `-` removed, `+` added, `@@` the start of a part. The deployment page shows the changes of a source since its previous deployment this way |

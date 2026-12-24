@@ -35,20 +35,33 @@ cd i-releaser
 ./setup3.13.sh
 ```
 
-`setup3.13.sh`:
+It runs in an SSH session or in QSH. `setup3.13.sh`:
 
 1. creates the virtual environment `.venv` (with access to the system packages, e.g. a `pyodbc` installed by yum);
 2. installs `requirements.txt`;
 3. copies the templates into place, **without overwriting existing files**:
-   * `etc/examples/*` → `etc/`
+   * `etc/examples/*` → `etc/`, except the optional `notifications.json`
    * `webapp/etc/examples/*` → `webapp/etc/`
    * `scripts/examples/*` → `scripts/`
-   * `etc/examples/workflows/*` → `etc/workflows/`, only in a new installation
+   * `etc/examples/workflows/parallel_example.json` → `etc/workflows/`, only in a new installation. This example runs without changes
+4. asks for the [first administrator](permissions.md#first-administrator), if there is none yet. Without a question: `./setup3.13.sh --admin USER`;
+5. prints the next steps.
 
-Then adapt the configuration (see below). At least:
+Then [start the web app](#start-and-stop), log in as the administrator and open `Administration` → `Setup`.
 
-* `etc/user_permissions.json`: replace the sample user `myuser` by your users (see [permissions](permissions.md))
-* `etc/workflows/*.json`: your workflows (see [workflow configuration](workflow.md))
+
+### Setup page
+
+`Administration` → `Setup` (permission `admin`) shows what is set up, what is missing and where to change it ([feature](features/setup-page.md)). It reads the current state, so it also helps after an update or a move to another system.
+
+* **Checks** (button `Run checks`): the directories (`build_dir`) exist, the functions of the `SCRIPT` steps can be loaded, and the login with `ssh` to the target systems works, with their `remote_dir`. They run as the user of the web app.
+* **Create a workflow from a template:** choose one of `etc/examples/workflows/`, and enter its name, project, target system and directories. Stages, steps and commands are changed afterwards in the file.
+* **Test deployment:** runs the first stage of `parallel_example`. It only writes texts to its log.
+
+What you have to adapt at least:
+
+* Users: `Administration` → `Permissions` (see [permissions](permissions.md))
+* `etc/workflows/*.json`: your workflows, from a template or your own (see [workflow configuration](workflow.md))
 * `webapp/etc/global_cfg.py`: `C_DEFAULT_PROJECT`, the project shown after the login. It has to be the `default_project` of one of your workflows.
 
 
@@ -66,7 +79,7 @@ Your configuration files are not tracked by git, so updates don't touch them.
 | `etc/user_permissions.json` | Users, roles and their permissions. Changes are loaded automatically. | [permissions](permissions.md) |
 | `etc/logger_config.py` | Log of the processing service and the command line (`log/`) | |
 | `etc/jira.json` | Jira integration (optional) | [Jira](jira.md) |
-| `etc/notifications.json` | E-mail, Teams and Slack messages for events of the deployments (optional, template in `etc/examples/`) | [notifications](features/notifications.md) |
+| `etc/notifications.json` | E-mail, Teams and Slack messages for events of the deployments (optional). Copy the template from `etc/examples/` and adapt it: nothing is sent to its sample addresses | [notifications](features/notifications.md) |
 | `etc/db_deployment.json` | Database connections of the DB deployment (optional) | [DB deployment](db-deployment.md) |
 | `webapp/etc/gunicorn.conf.py` | Address and port (`bind`), number of worker processes | |
 | `webapp/etc/db_config.py` | ODBC driver and host which check the login | |
@@ -221,7 +234,8 @@ git pull
 
 | Problem | Solution |
 |---|---|
-| Login: `User '...' has no permission` | Add the user (lower case) to `etc/user_permissions.json`. |
+| Login page: `i-Releaser has no administrator yet` | Add the [first administrator](permissions.md#first-administrator) on the server: `.venv/bin/python -m modules.first_admin USER` |
+| `Login failed` for a new user | An administrator adds the user under `Administration` → `Permissions`. The login page doesn't say that the user is missing, the log of the web app does. |
 | `Because version 41 is still in status 'ready', version 42 can't be updated to status 'in process'` | Deployments of a project run in the order of their version. Finish or cancel version 41 first, or allow it with `parallel_deployment_execution_allowed` in the workflow. |
 | A stage stays `in process` after the web app has been restarted | The stage ended with the web app. One minute after its last change, the stage shows a reset button. Then run it again with `Continue`. Use the [processing service](processing-service.md) to avoid this. |
 | A step fails although the command worked | A `PASE` or `QSYS` command fails if it writes anything to stderr, not only if its exit code isn't 0. Set [`fail_on_stderr`](workflow.md#step-actions) to `false`. |
