@@ -3,11 +3,19 @@
 {#-
   The deployments of a project (docs/features/web-ui-lists.md#deployments).
   Context: project, projects ([{name, open}]), rows (routes.deployment_list), startable (workflows for the start dialog),
-  can_cancel, can_delete (the user may do it for a workflow of the list, docs/features/web-ui-list-actions.md).
+  action_reasons ({cancel, delete}: why the user may do it for none of them, or None),
+  see docs/features/web-ui-list-actions.md.
   Script: static/assets/js/pages/deployments.js
 -#}
 
 {% from 'components/ui.html' import page_header, empty_state %}
+
+{#- Disabled until a deployment is selected (pages/deployment-list-actions.js), always with a reason -#}
+{% macro selection_button(name, label, icon, variant, reason) %}
+        <button type="button" class="btn btn-sm btn-{{ variant }} ir-not-allowed" data-action="{{ name }}-deployments" aria-disabled="true"
+            {%- if reason %} data-reason="{{ reason }}" title="{{ reason }}"{% endif %}><i class="bi bi-{{ icon }}" aria-hidden="true"></i> <span>{{ label }}</span>
+            {%- if reason %}<span class="visually-hidden"> ({{ reason }})</span>{% endif %}</button>
+{%- endmacro %}
 
 {% block title %}Deployments · {{ project }}{% endblock %}
 {% block nav_active %}deployments{% endblock %}
@@ -46,12 +54,9 @@
             <input type="radio" class="btn-check" name="which" id="which-all" value="all" data-action="which-deployments" autocomplete="off" checked>
             <label class="btn btn-outline-secondary" for="which-all">All</label>
         </div>
-        {%- if can_cancel %}
-        <button type="button" class="btn btn-sm btn-outline-secondary ir-not-allowed" data-action="cancel-deployments" aria-disabled="true"><i class="bi bi-x-circle" aria-hidden="true"></i> <span>Cancel</span></button>
-        {%- endif %}
-        {%- if can_delete %}
-        <button type="button" class="btn btn-sm btn-outline-danger ir-not-allowed" data-action="delete-deployments" aria-disabled="true"><i class="bi bi-trash" aria-hidden="true"></i> <span>Delete</span></button>
-        {%- endif %}
+        {#- Always shown: without the permission disabled, with the reason #}
+        {{- selection_button('cancel', 'Cancel', 'x-circle', 'outline-secondary', action_reasons.cancel) }}
+        {{- selection_button('delete', 'Delete', 'trash', 'outline-danger', action_reasons.delete) }}
     </div>
     <table id="deployments" class="table table-hover"></table>
     {%- else %}

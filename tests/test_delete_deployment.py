@@ -1,5 +1,5 @@
 """Cancel and delete in the deployment list (docs/features/web-ui-list-actions.md)"""
-import copy, datetime, json, os
+import copy, datetime, html, json, os
 
 import pytest
 
@@ -171,8 +171,11 @@ def test_list(server, boss):
         assert reasons(server.client('deleter'))[ready]['cancel'] == "Needs the permission 'cancel workflow'"
         assert reasons(server.client('runner'))[old]['delete'] == "Needs the permission 'delete workflow'"
 
-        for user, buttons in [('boss', (True, True)), ('deleter', (False, True)), ('runner', (False, False))]:
-            text = server.client(user).get('/project/seq', headers=HTML)[2]
-            assert ('data-action="cancel-deployments"' in text, 'data-action="delete-deployments"' in text) == buttons, user
+        # Both buttons are always shown, disabled with the reason without their permission
+        for user, may_cancel, may_delete in [('boss', True, True), ('deleter', False, True), ('runner', False, False)]:
+            text = html.unescape(server.client(user).get('/project/seq', headers=HTML)[2])
+            for name, allowed in [('cancel', may_cancel), ('delete', may_delete)]:
+                assert f'data-action="{name}-deployments"' in text, (user, name)
+                assert (f"data-reason=\"Needs the permission '{name} workflow'\"" not in text) == allowed, (user, name)
     finally:
         boss.post(f"/api/cancel_deployment/{ready}")

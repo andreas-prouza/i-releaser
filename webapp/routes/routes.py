@@ -136,12 +136,17 @@ def get_action_reasons(status: str|None, workflow_name: str|None, delete_blocker
     """Why a deployment of the list can't be canceled or deleted, None if it can (docs/features/web-ui-list-actions.md)"""
 
     def permission(action) -> str|None:
-        return None if workflow_name in allowed[action] else f"Needs the permission '{action.value}'"
+        return None if workflow_name in allowed[action] else get_missing_permission_text(action)
 
     closed = f"Is already {status}" if status in deployment_list_data.CLOSED else None
 
-    return {'cancel': closed or permission(permissions.PermissionAction.CANCEL_WORKFLOW),
-            'delete': delete_blocker or permission(permissions.PermissionAction.DELETE_WORKFLOW)}
+    return {'cancel': permission(permissions.PermissionAction.CANCEL_WORKFLOW) or closed,
+            'delete': permission(permissions.PermissionAction.DELETE_WORKFLOW) or delete_blocker}
+
+
+
+def get_missing_permission_text(action: permissions.PermissionAction) -> str:
+    return f"Needs the permission '{action.value}'"
 
 
 
@@ -181,8 +186,10 @@ def deployment_list(request: Request, project: str):
 
     return http_functions.get_html_response(request, 'overview/list-deployments.html', sidebar=get_sidebar_data(request),
                                             project=project, projects=projects, rows=rows, startable=get_startable_workflows(project),
-                                            can_cancel=bool(allowed[permissions.PermissionAction.CANCEL_WORKFLOW]),
-                                            can_delete=bool(allowed[permissions.PermissionAction.DELETE_WORKFLOW]))
+                                            # Why the user may cancel or delete none of them, None if they may
+                                            action_reasons={name: None if allowed[action] else get_missing_permission_text(action)
+                                                            for name, action in [('cancel', permissions.PermissionAction.CANCEL_WORKFLOW),
+                                                                                 ('delete', permissions.PermissionAction.DELETE_WORKFLOW)]})
 
 
 

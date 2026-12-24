@@ -3,6 +3,7 @@
  *
  * Each row has `reasons`: {cancel, delete}, why the action isn't possible (null: possible). The server checks it again.
  * A selection may contain deployments for which the action isn't possible: the dialog names them, they are left out.
+ * A button with data-reason stays disabled: the user has its permission for no workflow of the list.
  * bootstrap-table clears the selection when the page, the filter or the search changes: no row which isn't visible is selected.
  */
 import { delete_json, post_json } from '../app/api.js';
@@ -45,14 +46,14 @@ function count_text(count) {
 
 /** The user has the permission for at least one of the buttons */
 export function has_actions() {
-    return Object.keys(ACTIONS).some((name) => button_of(name));
+    return Object.keys(ACTIONS).some((name) => button_of(name) && !button_of(name).dataset.reason);
 }
 
 
 function update_button(name, selected) {
 
     const button = button_of(name);
-    if (!button) {
+    if (!button || button.dataset.reason) {
         return;
     }
 

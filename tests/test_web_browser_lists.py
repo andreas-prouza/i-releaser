@@ -7,7 +7,7 @@ import pytest
 from browser_tools import open_page, wait_until
 from test_data_retention import make_old
 from test_lists import LIST_WORKFLOWS, insert_objects
-from web_server import Web_Server
+from web_server import USERS, Web_Server
 
 
 pytestmark = pytest.mark.browser
@@ -16,7 +16,8 @@ pytestmark = pytest.mark.browser
 @pytest.fixture(scope='module')
 def server(browser):
     """Started after `browser`: without Playwright the module is skipped before the web app is started"""
-    s = Web_Server(workflows=LIST_WORKFLOWS).start()
+    s = Web_Server(workflows=LIST_WORKFLOWS, users={**USERS, 'canceler': {'permissions': {'general': ['read', 'cancel workflow'], 'workflows': {}}},
+                                                         'deleter': {'permissions': {'general': ['read', 'delete workflow'], 'workflows': {}}}}).start()
     yield s
     s.close()
 
@@ -127,6 +128,33 @@ def test_cancel_and_delete_the_selected_deployments(server, browser_context, bos
     finally:
         for deployment in [ready, other]:
             boss.post(f"/api/cancel_deployment/{deployment}")
+
+
+
+def test_buttons_are_disabled_without_their_permission(server, browser_context, boss):
+
+    deployment = boss.create_deployment('par_wf')
+    boss.post(f"/api/cancel_deployment/{deployment}")
+    make_old(server, deployment)
+
+    # With one of the permissions rows can be selected, without both there are no checkboxes
+    for user, missing in [('canceler', ['delete']), ('deleter', ['cancel']), ('runner', ['cancel', 'delete'])]:
+        checkboxes = len(missing) == 1
+        browser_context.clear_cookies()
+        page, watch = open_page(browser_context, server, '/project/par', user=user)
+
+        assert page.locator('#deployments tbody input[type="checkbox"]').count() == (1 if checkboxes else 0)
+        if checkboxes:
+            page.locator('#deployments tbody input[type="checkbox"]').click()
+
+        for name in missing:
+            button = page.locator(f'[data-action="{name}-deployments"]')
+            assert button.is_visible() and button.get_attribute('aria-disabled') == 'true'
+            assert button.get_attribute('title') == f"Needs the permission '{name} workflow'"
+            button.click(force=True)
+            assert page.locator('.swal2-container').count() == 0
+        watch.assert_clean()
+        page.close()
 
 
 

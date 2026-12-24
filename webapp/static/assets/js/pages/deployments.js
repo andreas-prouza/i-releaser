@@ -53,7 +53,7 @@ if ($table.length) {
         buttonsAlign: 'right',
         rowStyle: () => ({classes: 'ir-clickable'}),
         columns: [
-            // Only with a permission for one of the buttons
+            // Only if the user may use one of the buttons
             ...(has_actions() ? [{field: 'selected', checkbox: true}] : []),
             {field: 'version', title: 'Version', sortable: true, formatter: version_formatter, searchable: true},
             {field: 'status', title: 'Status', sortable: true, filterControl: 'select', formatter: (value, row) => pill(row.status_view)},
