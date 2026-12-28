@@ -111,7 +111,7 @@ Pages which are not redesigned yet are shown in the new layout with their old co
 - [x] Test: the filters `datetime`, `duration`, `or_dash`.
 - [x] Test: custom route with a template which extends `base.html` and fills `content` and `scripts` still works.
 - [x] Looked at in Chrome with test data, light and dark, at 1440 px, 1024 px and 768 px: no horizontal scrolling, navigation collapsed and open. With [browser tests](web-ui-browser-tests.md): the collapsed state and the theme survive a reload.
-- [x] Docs: [scripts.md](../scripts.md#own-pages) (blocks of `base.html` for custom routes), [architektur.md](../architektur.md#gui).
+- [x] Docs: [scripts.md](../scripts.md#own-pages) (blocks of `base.html` for custom routes), [architecture.md](../architecture.md#gui).
 
 
 ## Implementation (2026-11-19)

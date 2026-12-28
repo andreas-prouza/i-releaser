@@ -22,7 +22,7 @@
 
 ## Requirements
 
-1. The table uses bootstrap-table with its stylesheet (see [architecture](../architektur.md#gui)).
+1. The table uses bootstrap-table with its stylesheet (see [architecture](../architecture.md#gui)).
 2. The table contains only objects. The level is a column; the default order is by level.
 3. "All ready" / "none ready" applies to the objects which match the current filter, in **one** request: `POST /api/set_objects_ready/{meta_file_id}` with the objects and the new value.
    * Permission and conditions as for a single object (`run`, deployment not finished or canceled).

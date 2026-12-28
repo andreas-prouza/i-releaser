@@ -20,7 +20,7 @@
 
 1. Tests which open the web app of `tests/web_server.py` in a real browser (Chromium, headless), written with pytest like the other tests.
 2. Package: **Playwright for Python** (`playwright`), only in `requirements-dev.txt`.
-   * Criteria of [architektur.md](../architektur.md): `microsoft/playwright-python`, 15,115 stars, 1,258 forks, Apache-2.0 (2026-11-16). Result into the [package review](../technik.md#package-prüfung).
+   * Criteria of [architecture.md](../architecture.md): `microsoft/playwright-python`, 15,115 stars, 1,258 forks, Apache-2.0 (2026-11-16). Result into the [package review](../technik.md#package-prüfung).
    * No `pytest-playwright`: one fixture in `tests/conftest.py` starts the browser.
    * The browser is installed once with `.venv/bin/playwright install chromium` (about 150 MB, outside the repository).
 3. The tests are marked `@pytest.mark.browser`.

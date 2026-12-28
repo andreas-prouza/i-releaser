@@ -27,7 +27,7 @@
 
 Other findings:
 
-* The libraries in use were never checked against the criteria of [architektur.md](../architektur.md): the [package review](../technik.md#package-prüfung) only lists Python packages.
+* The libraries in use were never checked against the criteria of [architecture.md](../architecture.md): the [package review](../technik.md#package-prüfung) only lists Python packages.
 * SweetAlert2 11.7.20 contains code which has nothing to do with dialogs: for browsers with a Russian language setting on `.ru`, `.su`, `.by` and `.рф` hosts it blocks the page after three days and plays audio from another server (in `sweetalert2.all.min.js`, search for `swal-initiation`). It has no effect on other installations.
 * `sweetalert2.all.min.js` adds its stylesheet with a `<style>` element at run time, which matters for the [Content-Security-Policy](web-ui-security-headers.md).
 * Icons exist in three kinds: Bootstrap Icons (font), Font Awesome (font), and the same Bootstrap Icons copied as inline SVG into the templates.

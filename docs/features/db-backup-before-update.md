@@ -7,7 +7,7 @@
 
 ## Current situation
 
-`docs/architektur.md` requires a backup of the database before every update.
+`docs/architecture.md` requires a backup of the database before every update.
 Today the web app updates the database at its start without a backup ([app_sqlite.py:272](../../modules/db/app_sqlite.py#L272)).
 A failed update can leave a partly updated database (see [database updates](../bugfixes/db-migrations-rerun-on-every-start.md)).
 

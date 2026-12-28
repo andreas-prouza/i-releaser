@@ -82,7 +82,7 @@ A test checks the rules for all templates and own scripts. Templates which are n
 - [x] Test: Python code of the web app contains no HTML tags in strings (`flowchart.py` is on the list until step 4).
 - [x] Test: a custom template with a script file in `static/custom/` is rendered and its file is delivered.
 - [x] Browser test (or manual check, see [browser tests](web-ui-browser-tests.md)): an error of the server is shown with its message; an ended session shows `Your session has ended`; a confirmed action shows one dialog and one toast.
-- [x] Docs: [scripts.md](../scripts.md#scripts-of-custom-templates) (custom templates, helpers), [installation.md](../installation.md) (`webapp/static/custom/` is kept by updates), [architektur.md](../architektur.md#gui), [technik.md](../technik.md#scripts-of-the-web-pages).
+- [x] Docs: [scripts.md](../scripts.md#scripts-of-custom-templates) (custom templates, helpers), [installation.md](../installation.md) (`webapp/static/custom/` is kept by updates), [architecture.md](../architecture.md#gui), [technik.md](../technik.md#scripts-of-the-web-pages).
 
 
 ## Implementation (2026-11-19)

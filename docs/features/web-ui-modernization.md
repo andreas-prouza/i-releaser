@@ -13,7 +13,7 @@ Analysis of the web front end, the answer to "complete redesign?", and the plan.
 * **Yes, a redesign of the front end:** new layout, new styles, every page laid out again, scripts moved out of the templates. Step by step, the app stays usable after each step (as in the OBI extension).
 * **No rewrite of the technology:** the pages stay Jinja2 templates rendered by FastAPI. No single-page app, no Node build.
   * The problems below don't come from server rendering. They come from scripts, styles and HTML which grew inside the templates.
-  * A single-page app (as tried in `react-ireleaser`, Next.js, last change 2025-02) needs a build chain with Node, many new packages to review, and login, permissions and every page a second time. [architektur.md](../architektur.md) asks for Jinja2 templates, and i-Releaser has to be installable on IBM i with Python only.
+  * A single-page app (as tried in `react-ireleaser`, Next.js, last change 2025-02) needs a build chain with Node, many new packages to review, and login, permissions and every page a second time. [architecture.md](../architecture.md) asks for Jinja2 templates, and i-Releaser has to be installable on IBM i with Python only.
 * **The server stays as it is.** The Web API and the URLs used from outside don't change (the OBI extension uses `/api/...` and `/show_details/{id}`). A few additions are listed in the steps.
 * **Six defects were found on the way,** three of them should be fixed before the redesign, see [defects](#defects-found).
 
@@ -34,10 +34,10 @@ Analysis of the web front end, the answer to "complete redesign?", and the plan.
 | Files | `webapp/static` has 35 MB, most of it unused: Font Awesome 22 MB for 3 icons, 2.6 MB of fonts, `rist.css` with 11,335 lines, 3 more stylesheets, 2 scripts, 4 images. See [static assets](web-ui-static-assets.md). |
 | Libraries | Loaded in three ways (local, CDN, a redirecting dead CDN). bootstrap-table in two versions, jQuery and Popper twice, SweetAlert2 twice on some pages. Three kinds of icons: Bootstrap Icons, Font Awesome, 6 PNG files used as buttons. |
 | Status | A status is a coloured button. Some do something hidden (the status of a deployment reloads the page; the status in the list is the only link to the deployment), most do nothing. The mapping status → colour exists 7 times. |
-| Navigation | Not collapsible ([architektur.md](../architektur.md#gui) asks for it). The active entry comes from the parameter `?sidebar_active=`, the project of the list from the session: a URL can't be shared. Detail pages have a `Back to overview` button. No page titles. |
+| Navigation | Not collapsible ([architecture.md](../architecture.md#gui) asks for it). The active entry comes from the parameter `?sidebar_active=`, the project of the list from the session: a URL can't be shared. Detail pages have a `Back to overview` button. No page titles. |
 | Deployment page | The steps of a stage are a popup with nested tables, wider than the screen. A log replaces the popup, which is opened again afterwards. Actions need 2 – 3 dialogs (`Are you sure?` → `Canceled!` → reload). Small PNG icons without text start, reset and cancel. |
 | Auto refresh | Every change reloads the whole page: filters, the page of the table, the scroll position and opened details are lost. After a connection error it stops for good. |
-| Tables | Column names of the database as headings (`meta_file_id`, `latest_create_time`). Jobs, history, steps and keys are plain tables ([architektur.md](../architektur.md#gui): bootstrap-table with sorting, filters, paging). |
+| Tables | Column names of the database as headings (`meta_file_id`, `latest_create_time`). Jobs, history, steps and keys are plain tables ([architecture.md](../architecture.md#gui): bootstrap-table with sorting, filters, paging). |
 | Texts | English with German words (`Projekt`), `None` for empty values, times with microseconds, `No, ups!`. |
 | Small screens | Not usable at 420 px. At 1440 px the deployment page is 254 px wider than the window. |
 | Dark mode | None. |
@@ -114,11 +114,11 @@ Steps 4, 6, 7 and 8 are independent of each other. During the work, pages which 
 
 - [x] All steps are `finished`.
 - [x] The screenshots of [README.md](../../README.md) are new: `.venv/bin/python tests/screenshots.py` (see [technik.md](../technik.md#tests)).
-- [x] [architektur.md](../architektur.md#gui) contains the decisions of this file (see below).
+- [x] [architecture.md](../architecture.md#gui) contains the decisions of this file (see below).
 - [x] Changelog entry, with what owners of custom templates have to do before the update.
 
 
-## Changes of architektur.md
+## Changes of architecture.md
 
 Done (2026-11-20). The section `GUI` got these rules (the earlier rules stay):
 

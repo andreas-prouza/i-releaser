@@ -209,7 +209,7 @@ Before using one of these features (or a new form), upgrade or check again.
 
 ## Package review
 
-Criteria: see [architektur.md](architektur.md). Checked on 2026-11-01.
+Criteria: see [architecture.md](architecture.md). Checked on 2026-11-01.
 
 | Package | Used for | Stars | Forks | Result |
 |---|---|---|---|---|

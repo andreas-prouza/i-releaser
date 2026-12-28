@@ -12,7 +12,7 @@
 - If something is listed under "Non-goals" or isn't described in any feature, ask whether it should be implemented.
 - Add decisions made during the implementation (technology, data model) to the docs.
 - [docs/glossar.md](docs/glossar.md) describes the abbreviations and technical terms. Each implementation adds the ones it introduces.
-- [docs/architektur.md](docs/architektur.md) contains the guidelines for the implementation
+- [docs/architecture.md](docs/architecture.md) contains the guidelines for the implementation
 - Suggestions for improvement are explicitly welcome!!
 - Hints about possible bugs are explicitly welcome!!
 
@@ -33,5 +33,5 @@ Use `mermaid` to show processes.
 - Tests: `.venv/bin/pytest` (run `.venv/bin/pip install -r requirements-dev.txt` and `.venv/bin/python -m playwright install chromium` once before; without Chromium the browser tests are skipped). They run in parallel (about 2 minutes); `-n 0` runs them in one process, e.g. to debug a test
 - Security check of the dependencies: `.venv/bin/pip-audit -r requirements.txt`
 - Lint: `.venv/bin/ruff check .` (rules in `pyproject.toml`, also run by CI). Indentation: 4 spaces. `git blame` without the formatting commits: `git config blame.ignoreRevsFile .git-blame-ignore-revs` (once)
-- New packages only according to the criteria in [docs/architektur.md](docs/architektur.md). Add the result to [docs/technik.md](docs/technik.md#package-prüfung)
+- New packages only according to the criteria in [docs/architecture.md](docs/architecture.md). Add the result to [docs/technik.md](docs/technik.md#package-prüfung)
 - Database changes with Alembic migrations? Currently this is solved differently (see [docs/technik.md](docs/technik.md#entwicklung))
