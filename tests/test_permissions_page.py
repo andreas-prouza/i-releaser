@@ -1,9 +1,9 @@
 """The permissions page and its Web API (docs/features/web-ui-permissions-page.md)"""
-import json
+import json, time
 
 import pytest
 
-from web_server import USERS, Web_Server
+from web_server import USERS, Web_Server, wait_until
 
 # Before meta_file, which permission_config imports (circular import, see routes.py)
 from modules import deploy_version  # noqa: F401
@@ -90,6 +90,68 @@ def test_no_change_without_an_administrator(server, boss, change):
     assert status == 409, data
     assert 'no user would have the permission admin' in data['message']
     assert read_file(server) == before
+
+
+
+def write_file(server, users: dict, roles: dict) -> None:
+    with open(server.path('etc', 'user_permissions.json'), 'w') as f:
+        json.dump({'users': users, 'roles': roles}, f)
+
+
+
+def test_unknown_permission_in_the_file(server, boss):
+    """The permissions loaded before stay valid, nothing overwrites the file, and the web app starts (docs/bugfixes/invalid-permission-stops-web-app.md)"""
+
+    invalid = {**USERS, 'intern': {'permissions': {'general': ['read', 'strat workflow'], 'workflows': {}}}}
+    write_file(server, invalid, ROLES)
+    before = read_file(server)
+
+    # Longer than the interval in which the file is read again (2 seconds)
+    end = time.time() + 5
+    while time.time() < end:
+        assert boss.get('/api/list_deployments/seq')[0] == 200
+        time.sleep(0.1)
+
+    status, data = save(boss, {'user_permissions': {'runner': {'permissions': {'general': ['read'], 'workflows': {}}}}})
+    assert status == 409 and "user 'intern': 'strat workflow' is not a permission" in data['message']
+    assert boss.post_json('/api/add_permission', {'type': 'user', 'name': 'anna', 'general': []})[0] == 409
+    assert read_file(server) == before
+
+    server.stop()
+    server.start()
+    status, _, page = server.client().get('/login', headers={'Accept': 'text/html'})
+    assert status == 200 and 'data-no-administrator' not in page
+    assert "'strat workflow' is not a permission" in server.read_logs()
+
+    # Corrected: no restart needed
+    write_file(server, USERS, ROLES)
+    time.sleep(3)   # not tried repeatedly: failed logins block the user
+    assert save(server.client('boss'), {'user_permissions': {'runner': {'permissions': {'general': ['read'], 'workflows': {}}}}})[0] == 200
+
+
+
+def test_names_of_roles_without_case(server, boss):
+    """docs/bugfixes/role-names-case.md"""
+
+    users = {'boss': {'roles': ['admin', 'ADMIN'], 'permissions': {'general': [], 'workflows': {}}}, 'intern': USERS['intern']}
+    write_file(server, users, {'Admin': {'permissions': {'general': ['admin'], 'workflows': {}}}})
+    wait_until(lambda: 'Admin' in state(boss)['roles'], what='the file is read')
+
+    current = state(boss)
+    assert current['users']['boss']['roles'] == ['Admin']
+    assert 'admin' in current['users']['boss']['effective']['general']
+    assert current['roles']['Admin']['users'] == ['boss']
+
+    status, data = save(boss, {'user_permissions': {'intern': {'roles': ['aDmin'], 'permissions': {'general': ['read'], 'workflows': {}}}}})
+    assert status == 200, data
+    assert state(boss)['users']['intern']['roles'] == ['Admin']
+
+    # A role which doesn't exist is still refused
+    status, data = save(boss, {'user_permissions': {'intern': {'roles': ['nope'], 'permissions': {'general': ['read'], 'workflows': {}}}}})
+    assert status == 422 and 'Unknown roles: nope' in data['message']
+
+    # The last administrators have it from this role
+    assert save(boss, {'deleted_roles': ['Admin']})[0] == 409
 
 
 

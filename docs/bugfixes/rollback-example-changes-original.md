@@ -54,7 +54,7 @@ sequenceDiagram
 ## Decisions (2026-12-23)
 
 * A generic example with standard commands (decided by the user), not the script of a customer installation.
-* The whole save file of a library is restored, not a list of objects (`SELECT`): objects which were new in the original deployment aren't in the backup, and an `*INCLUDE` of an object which isn't in the save file can fail the restore. So new objects stay in production. Excluded objects are left out with `OMITOBJ`.
+* **Replaced on 2026-12-27** by a list of objects, see [the rollback restores old table data](rollback-restores-old-table-data.md): The whole save file of a library is restored, not a list of objects (`SELECT`): objects which were new in the original deployment aren't in the backup, and an `*INCLUDE` of an object which isn't in the save file can fail the restore. So new objects stay in production. Excluded objects are left out with `OMITOBJ`.
 * `rollback-restore` runs in its own stage `ROLLBACK`, not right after `START`: the user sees the objects first and can exclude some. A [four-eyes check](../features/four-eyes-check.md) on it is recommended, but not in the template.
 * Installations with an old `scripts/rollback.py` keep it: `setup3.13.sh` doesn't overwrite scripts. They replace it with the template by hand.
 

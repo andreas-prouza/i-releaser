@@ -131,9 +131,9 @@ Other attributes are rejected.
 | `host` | Target system: used by `ssh` for remote `QSYS` commands, by the transfer script, and to find the DB connection of the DB deployment |
 | `execute_remote` | `true`: `QSYS` commands run on `host` via SSH. A step action can overwrite it. `PASE` commands always run locally. |
 | `build_dir` | Working directory of the commands, and the directory (git repository) the build scripts work in |
-| `remote_dir` | Directory on the target system (transfer script) |
-| `clear_files` | Used by the example save and backup scripts |
-| `lib_replacement_necessary`, `lib_mapping` | Restore into other libraries than the production library, `{"prodlib": "testlib"}` (example script `target_deployment.py`) |
+| `remote_dir` | Directory on the target system for the files of the deployments (example scripts for transfer, backup and restore): an absolute path, it has to exist. Use one per project. |
+| `clear_files` | `true`: the example script `save_objects.py` empties the physical files in the build library (`CLRPFM`) before it saves them, so no test data is deployed. Not in a library which is also a production library of the deployment. |
+| `lib_replacement_necessary`, `lib_mapping` | Restore into other libraries than the production library, `{"prodlib": "testlib"}` (example script `target_deployment.py`). `lib_replacement_necessary: false` turns the mapping off; without the flag it's used. |
 | `base_dir`, `processing_users` | Accepted for workflow files of older versions, without effect |
 
 

@@ -18,13 +18,13 @@ Priorities: **P0** fix first (exploitable or data loss) · **P1** high · **P2**
 | P0 | [Session takeover through the logs](session-takeover-via-logs.md) | security | reproduced | finished |
 | P0 | [API token is stored in the custom data and logged](api-token-stored-in-custom-data.md) | security | reproduced | finished |
 | P0 | [Parallel stages overwrite each other's progress](parallel-stages-lost-update.md) | bug | reproduced | finished |
-| P0 | [Example deployment restores DB deployment tables over the new table](db-deployment-table-restored-over-new-table.md) | bug (data loss) | code review | ready |
+| P0 | [Example deployment restores DB deployment tables over the new table](db-deployment-table-restored-over-new-table.md) | bug (data loss) | code review | finished |
 | P0 | [Read or write is decided by the HTTP method (token scope, CSRF)](token-scope-by-http-method.md) | security | reproduced | finished |
 | P1 | [Running a finished stage again blocks the deployment and the project](rerun-finished-stage-blocks-project.md) | bug | reproduced | finished |
 | P1 | [Database updates depend on a config value and can make the start fail](db-migrations-rerun-on-every-start.md) | bug | reproduced | finished |
 | P1 | [CORS allows any origin with credentials](cors-allows-any-origin.md) | security | reproduced | finished |
 | P1 | [Actions can be triggered by a link (CSRF)](csrf-actions-via-get.md) | security | reproduced | finished |
-| P1 | [QSYS and remote commands are changed by the shell](shell-quoting-of-commands.md) | security / bug | reproduced | ready |
+| P1 | [QSYS and remote commands are changed by the shell](shell-quoting-of-commands.md) | security / bug | reproduced | finished |
 | P1 | [Login: user and password unquoted in the ODBC connection string](login-connection-string-injection.md) | security | code review | ready |
 | P1 | [Command placeholders: user input in shell commands, braces break commands](command-placeholders-with-user-input.md) | security / bug | code review | finished |
 | P1 | [Missing permission checks](missing-permission-checks.md) | security | code review | finished |
@@ -36,13 +36,13 @@ Priorities: **P0** fix first (exploitable or data loss) · **P1** high · **P2**
 | P1 | [Session handling: unchecked session id, cookie flags, cleanup](session-store-hardening.md) | security | partly reproduced | finished |
 | P1 | [Local debugging mode turns off the password check without notice](local-debugging-mode-without-password.md) | security | code review | finished |
 | P1 | [Host header skips the login check](host-header-skips-login-check.md) | security | reproduced | finished |
-| P1 | [Known vulnerabilities in dependencies](dependency-vulnerabilities.md) | security | `pip-audit` | ready |
+| P1 | [Known vulnerabilities in dependencies](dependency-vulnerabilities.md) | security | `pip-audit` | finished |
 | P2 | [`/api/list_deployments` fails if a deployment has custom data](list-deployments-fails-with-custom-data.md) | bug | reproduced | finished |
 | P2 | [Object commands are never run](object-commands-never-run.md) | bug | reproduced | finished |
 | P2 | [Command line `deployment.py` doesn't work](cli-deployment-py-broken.md) | bug | reproduced | finished |
 | P2 | [Reset of a stage or deployment ignores running stages](reset-ignores-running-jobs.md) | bug | code review | finished |
 | P2 | [Command output which isn't UTF-8 fails the step](command-output-decoding.md) | bug | code review | finished |
-| P2 | [The exit code of a QSYS command gets lost](qsys-exit-code-lost.md) | bug | reproduced | ready |
+| P2 | [The exit code of a QSYS command gets lost](qsys-exit-code-lost.md) | bug | reproduced | finished |
 | P2 | [SCRIPT steps capture the output of the whole process](script-step-output-capture.md) | bug | code review | finished |
 | P2 | [Version numbers of deployments have gaps and can collide](deploy-version-numbering.md) | bug | code review | finished |
 | P2 | [Templates: example scripts and configuration files](example-scripts-and-configs.md) | bug | code review | finished |
@@ -67,7 +67,7 @@ Found in the code review of 2026-11-23 (see [redesign of the core](../features/c
 | P2 | [API tokens outlive their user](api-token-outlives-user.md) | security | code review | finished |
 | P2 | [A queued or scheduled run doesn't check the permission when it starts](scheduled-run-without-permission-check.md) | security | code review | finished |
 | P2 | [Saving a deployment can overwrite newer changes](lost-updates-on-save.md) | bug | code review | finished |
-| P2 | [A job without heartbeat is set to failed, but its process keeps running](job-abort-leaves-process-running.md) | bug | code review | ready (implemented, not checked on IBM i) |
+| P2 | [A job without heartbeat is set to failed, but its process keeps running](job-abort-leaves-process-running.md) | bug | code review | finished |
 | P2 | [A SCRIPT step which runs a SCRIPT sub-step breaks the output of the process](nested-script-output-capture.md) | bug | reproduced | finished |
 | P2 | [Minor defects of the web app and the Web API (review 2026-11)](minor-web-defects-2026-11.md) | security / bug | code review | finished |
 | P3 | [Minor code defects (review 2026-11)](minor-code-defects-2026-11.md) | bug | code review, partly reproduced | ready (mostly implemented, see the doc) |
@@ -108,6 +108,28 @@ Found on 2026-12-24:
 | Priority | Defect | Type | Found by | Status |
 |---|---|---|---|---|
 | P2 | [Notifications are sent to the sample address of the template](sample-notifications-are-sent.md) | bug (data sent to a sample address) | reproduced | finished |
+
+Found on 2026-12-27, in a review of the whole repository:
+
+| Priority | Defect | Type | Found by | Status |
+|---|---|---|---|---|
+| P0 | [The example deployment replaces the data of physical files](example-deployment-replaces-table-data.md) | bug (data loss) | reproduced | finished |
+| P0 | [The rollback restores objects which weren't deployed, and old table data](rollback-restores-old-table-data.md) | bug (data loss) | code review | finished |
+| P1 | [Objects are missing if a build library has more than one production library](example-deployment-two-production-libraries.md) | bug | reproduced | finished |
+| P1 | [An object which is missing in the build library isn't noticed](missing-objects-not-noticed.md) | bug | reproduced | finished |
+| P1 | [The command of a hanging job keeps running](hanging-job-leaves-command-running.md) | bug | reproduced | finished |
+| P1 | [The rollback leaves out objects created from their source without a message](rollback-skips-source-objects-silently.md) | bug | reproduced | finished |
+| P1 | [`clear_files` and `lib_replacement_necessary` of a stage are stored as text](stage-flags-stored-as-text.md) | bug | reproduced | finished |
+| P1 | [The example deployment doesn't find its save files](example-deployment-save-files.md) | bug (regression) | reproduced | finished |
+| P1 | [A misspelled permission stops the web app](invalid-permission-stops-web-app.md) | bug | reproduced | finished |
+| P2 | [The example deployment can't restore SQL functions](sql-functions-not-restored.md) | bug | reproduced | finished |
+| P2 | [The CSV of the audit log can contain formulas](audit-csv-formulas.md) | security | reproduced | finished |
+| P3 | [The page of a deleted deployment answers with an internal error](page-of-deleted-deployment.md) | bug | reproduced | finished |
+| P2 | [The git steps of the build template always fail](build-template-git-steps-fail.md) | bug | reproduced | finished |
+| P3 | [Role names with other capital letters block the permissions page](role-names-case.md) | bug | partly reproduced | finished |
+| P3 | [The docs demand CREATE OR REPLACE for indexes](sql-index-create-or-replace.md) | documentation | reproduced | finished |
+| P3 | [The audit entry of the first administrator gets lost in an update](first-admin-audit-entry-lost.md) | bug | reproduced | finished |
+| P3 | [The parallel stages of the example workflow don't run at the same time](parallel-example-not-parallel.md) | bug | reproduced | finished |
 
 Improvements of this review (`docs/features/`):
 
@@ -161,6 +183,6 @@ Found in the analysis of the web front end of 2026-11-16 (see [modernization](..
 
 ## Still open
 
-* [Known vulnerabilities in dependencies](dependency-vulnerabilities.md): FastAPI 0.125 / starlette 0.50, install on IBM i to check.
+* [Known vulnerabilities in dependencies](dependency-vulnerabilities.md): FastAPI 0.125 / starlette 0.50, installed on IBM i 7.5.
 * [Four-eyes check](../features/four-eyes-check.md): needs a definition.
 * `ready`: implemented and tested, only the check on an IBM i (or the first CI run) is missing. See the status line of each file.

@@ -1,6 +1,6 @@
 # Data retention: old deployments, logs and jobs
 
-- **Status:** finished (2026-11-24; tested with `tests/test_data_retention.py`, not on IBM i)
+- **Status:** finished (2026-11-24; tested with `tests/test_data_retention.py`, on IBM i 7.5 on 2026-12-27)
 - **Type:** feature
 - **Priority:** P2
 - **Source:** Code review 2026-11-23

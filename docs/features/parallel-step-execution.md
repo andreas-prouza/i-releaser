@@ -1,6 +1,6 @@
 # Execute processing steps in parallel
 
-- **Status:** ready (Implemented. Open: the first run of `scripts/obi.py` on an IBM i, it was only tested with a simulated `cl`.)
+- **Status:** ready (Implemented. `scripts/obi.py` ran on IBM i 7.5 on 2026-12-27, with `RSTLIB` instead of `RSTOBJ`. Open: `RSTOBJ` commands which run in parallel, the test user had no authority to it.)
 - **Type:** improvement
 
 

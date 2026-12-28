@@ -192,9 +192,12 @@ class Deploy_Version:
 
 
     @staticmethod
-    def get_deployment(project:str, version : int) -> meta_file.Meta_File | None:
+    def get_deployment(project:str, version : int) -> meta_file.Meta_File:
         """
         Retrieves a specific deployment by its version number from the SQLite database.
+
+        Raises:
+            errors.Not_Found_Error: Unknown version, or its deployment has been deleted (the version stays, so its number isn't used again)
         """
         if isinstance(version, str):
             version = int(version)
@@ -207,7 +210,10 @@ class Deploy_Version:
             row = cursor.fetchone()
 
             if row:
-                return meta_file_data.get_meta_file_by_id(row['meta_file_id'])
+                mf = meta_file_data.get_meta_file_by_id(row['meta_file_id'])
+                if mf is None:
+                    raise errors.Not_Found_Error(f"Deployment version {version} of project {project} has been deleted")
+                return mf
 
         raise errors.Not_Found_Error(f"Couldn't find deployment version {version}: {project=}")
 

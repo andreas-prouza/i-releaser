@@ -1,5 +1,5 @@
 """Workflow files, local settings, templates and object lists"""
-import glob, json, os, shutil, subprocess, sys, tempfile, unittest
+import glob, json, os, re, shutil, subprocess, sys, tempfile, unittest
 from unittest.mock import patch
 
 from etc import constants
@@ -618,8 +618,29 @@ print("ok")
             self.assertEqual(client.run_stage(deployment, 'START')[0], 200)
             self.assertEqual(client.wait_for_stage(deployment, 'START')['status'], 'finished')
 
+            # Its branches run at the same time (docs/bugfixes/parallel-example-not-parallel.md). Each one sleeps 2 seconds
+            self.assertEqual([client.run_stage(deployment, name)[0] for name in ['STAGE 2.1', 'STAGE 2.2']], [200, 200])
+            for name in ['STAGE 2.1', 'STAGE 2.2']:
+                self.assertEqual(client.wait_for_stage(deployment, name)['status'], 'finished')
+
         finally:
             server.close()
+
+
+
+class TestConstants(unittest.TestCase):
+
+    def test_used_constants_exist(self):
+        """A missing one is only noticed when its line runs (docs/bugfixes/build-template-git-steps-fail.md)"""
+
+        missing = []
+        for directory in ['modules', 'scripts/examples', 'serviceapp', 'webapp/routes', 'webapp/web_modules']:
+            for file in glob.glob(os.path.join(ROOT_DIR, directory, '**', '*.py'), recursive=True):
+                with open(file, encoding='utf-8') as f:
+                    names = set(re.findall(r'(?<!\w)constants\.(C_\w+)', f.read()))
+                missing += [f"{os.path.relpath(file, ROOT_DIR)}: {name}" for name in sorted(names) if not hasattr(constants, name)]
+
+        self.assertEqual(missing, [])
 
 
 

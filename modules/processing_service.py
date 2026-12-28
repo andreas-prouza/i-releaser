@@ -24,6 +24,7 @@ import os
 import select
 import signal
 import socket
+import subprocess
 import threading
 import time
 
@@ -342,12 +343,23 @@ def is_job_process(job: Processing_Job) -> bool:
 
 
 def end_job_process(job: Processing_Job, wait_seconds: float=10) -> None:
-    """Ends the process of a job with its commands (own process group, see run_job_process): SIGTERM, then SIGKILL"""
+    """
+    Ends the process of a job (own process group, see run_job_process: SIGTERM, then SIGKILL) and its commands.
+    A command has its own session (IBM_i_commands.run_pase_cmd), so it doesn't end with the group of the job
+    (docs/bugfixes/hanging-job-leaves-command-running.md).
+    """
+
+    # Stopped first: it must not start the next command meanwhile
+    if not signal_group(job.pid, signal.SIGSTOP):
+        return
+
+    for group in get_command_groups(job.pid):
+        logging.warning(f"Command with process group {group} of job {job.id} is ended")
+        signal_group(group, signal.SIGKILL)
 
     for sig in [signal.SIGTERM, signal.SIGKILL]:
-        try:
-            os.killpg(job.pid, sig)
-        except (ProcessLookupError, PermissionError):
+        # A stopped process gets SIGTERM when it continues, before it runs anything else
+        if not signal_group(job.pid, sig) or not signal_group(job.pid, signal.SIGCONT):
             return
 
         end = time.time() + wait_seconds
@@ -355,6 +367,45 @@ def end_job_process(job: Processing_Job, wait_seconds: float=10) -> None:
             if has_ended(job.pid):
                 return
             time.sleep(0.2)
+
+
+
+def signal_group(group: int, sig: int) -> bool:
+    """False: the process group doesn't exist (anymore) or belongs to another user"""
+
+    try:
+        os.killpg(group, sig)
+    except (ProcessLookupError, PermissionError):
+        return False
+
+    return True
+
+
+
+def get_command_groups(pid: int) -> list[int]:
+    """Process groups of all processes which `pid` has started (also by its commands), without its own group"""
+
+    try:
+        output = subprocess.run(['ps', '-e', '-o', 'pid=', '-o', 'ppid=', '-o', 'pgid='],
+                                capture_output=True, text=True, errors='replace', timeout=10, check=True).stdout
+    except (OSError, subprocess.SubprocessError) as e:
+        logging.error(f"The commands of process {pid} can't be found, they may still be running: {e}")
+        return []
+
+    children = {}
+    for line in output.splitlines():
+        child, parent, group = (int(value) for value in line.split())
+        children.setdefault(parent, []).append((child, group))
+
+    groups = []
+    parents = [pid]
+    while parents:
+        for child, group in children.pop(parents.pop(), []):
+            parents.append(child)
+            if group != pid and group not in groups:
+                groups.append(group)
+
+    return groups
 
 
 

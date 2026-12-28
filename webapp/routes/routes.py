@@ -12,7 +12,7 @@ from fastapi.responses import RedirectResponse, Response, StreamingResponse
 import etc.global_cfg as global_cfg
 from etc import constants
 
-from modules import current_user, errors, files, first_admin, permissions, version
+from modules import csv_cells, current_user, errors, files, first_admin, permissions, version
 from modules import deploy_version, meta_file
 from modules import workflow, processing_service, processing_settings, json_path
 from modules.db import api_token_data, meta_file_data, meta_file_history_data, run_history_data, deploy_object_data, deployment_list_data, login_failure_data, user_mfa_data
@@ -749,7 +749,7 @@ def download_audit(request: Request):
     writer = csv.writer(output)
     writer.writerow(['time (UTC)', 'user', 'client', 'event', 'object', 'result', 'details'])
     for row in admin_view.get_audit()['rows']:
-        writer.writerow([row['time'], row['user'], row['client'], row['event'], row['object'], row['result'], row['details']])
+        writer.writerow([csv_cells.safe_cell(row[key]) for key in ['time', 'user', 'client', 'event', 'object', 'result', 'details']])
 
     audit.record(request, 'log_viewed', object='audit', details={'download': True})
     return Response(content=output.getvalue(), media_type='text/csv; charset=utf-8', headers={'Content-Disposition': 'attachment; filename="i-releaser-audit.csv"'})
@@ -1360,7 +1360,7 @@ def add_permission(request: Request, data: dict = Body(...)):
     logging.debug(f"Add permission of type {type} with name {data.get('name')} for roles {roles}, {general=}")
 
     with permission_config.change_lock():
-        permission_config.PermissionKonfig.check_reload(force=True)
+        permission_config.PermissionKonfig.reload_for_change()
         permission_config.check_version(data.get('version'))
 
         if type == 'user':
@@ -1404,7 +1404,7 @@ def save_permissions(request: Request, data: dict = Body(...)):
 
     with permission_config.change_lock():
         konfig = permission_config.PermissionKonfig
-        konfig.check_reload(force=True)
+        konfig.reload_for_change()
         permission_config.check_version(version)
 
         # Changed on copies: nothing changes if a check fails
@@ -1446,6 +1446,7 @@ def save_permissions(request: Request, data: dict = Body(...)):
             roles[role].permissions.general = perm.permissions.general
             roles[role].permissions.workflows = perm.permissions.workflows
 
+        permission_config.use_role_names(users, roles)
         missing_roles = sorted({role for user in users.values() for role in user.roles if role not in roles})
         if missing_roles:
             raise errors.Invalid_Input_Error(f"Unknown roles: {', '.join(missing_roles)}")

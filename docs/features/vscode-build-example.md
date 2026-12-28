@@ -1,6 +1,6 @@
 # Example: deployment of a VS Code build (OBI)
 
-- **Status:** finished (2026-12-24; tested with `tests/test_vscode_build_example.py`, not on IBM i)
+- **Status:** finished (2026-12-24; tested with `tests/test_vscode_build_example.py`; on IBM i 7.5 on 2026-12-27, except the command `RSTOBJ` of `DEPLOY`: the test user had no authority to it, `RSTLIB` was used instead)
 - **Type:** feature
 - **Priority:** P3
 - **Source:** request of 2026-12-24
@@ -25,7 +25,7 @@ A template workflow and script which take the objects of a deployment from the c
 |---|---|
 | The step actions are in the workflow, not in `default_step_action.json` | An existing installation only copies two files |
 | A source which isn't built fails the step | Objects which depend on it would be deployed without it |
-| Build library = production library is refused | The backup would replace the save file with the new objects (both `{lib}.file` in the meta directory) |
+| Build library = production library is refused | The new objects are in production already: there is nothing to deploy, and the backup would save the new ones |
 | Library list from `LIBL`, otherwise only the names in `SET_LIBL` | `SET_LIBL` is a shell command written by the client, it's never run. The extension leaves `LIBL` out if it's the same for all sources |
 | Production library from `TARGET_LIB_ORIG`, then `TARGET_LIB_MAPPING` | The extension leaves the mapping out as well. Found on IBM i on 2026-12-24: every build with a mapping was refused |
 | A source file has to have the path and name of its source | Otherwise a user could copy any file of the server into a deployment and read it |

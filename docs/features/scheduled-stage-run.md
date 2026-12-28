@@ -1,6 +1,6 @@
 # Run a stage at a scheduled date/time
 
-- **Status:** finished (2026-11-23; tested with `tests/test_scheduled_stage_run.py`, `tests/test_web_scheduled_run.py`, `tests/test_web_browser_schedule.py` and in headless Chrome, not on IBM i)
+- **Status:** finished (2026-11-23; tested with `tests/test_scheduled_stage_run.py`, `tests/test_web_scheduled_run.py`, `tests/test_web_browser_schedule.py` and in headless Chrome; on IBM i 7.5 on 2026-12-27 with the web API)
 - **Type:** feature
 - **Priority:** P3
 

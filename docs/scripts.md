@@ -98,6 +98,9 @@ The commands of sub-steps can use [placeholders](workflow.md#placeholders) too. 
 
 `QSYS` commands reach `cl` unchanged. Don't escape anything for the shell, e.g. `$` in object names.
 
+`cmd.object_exists(stage_obj, action, 'PRODLIB/ORDERS', '*FILE')` checks with a sub-step if an object exists, on the system the `QSYS` commands of the stage run on. It raises an exception if that can't be found out (e.g. no connection).
+`cmd.get_missing_objects(stage_obj, action, [('PRODLIB/ORDERS', '*FILE'), ...])` checks many objects in parallel and returns the ones which don't exist.
+
 ### Run commands in parallel
 
 Sub-steps with `parallel` run at the same time as the sub-steps before them with the same `parallel_group`. The rules are the same as for [parallel steps](workflow.md#parallel-steps) of a stage.
@@ -190,13 +193,13 @@ They are examples: check and adapt them to your system before you use them.
 | `git_save_changes` | `build.git_save_changes` | Commits and pushes the build result |
 | `load_object_list` | `build.load_object_list` | Imports the [object list](workflow.md#object-list) |
 | `save-prepare` | `save_objects.init_save` | Creates the main deployment library and a save file per library |
-| `save` | `save_objects.save_objects_to_savf` | Saves the objects into the save files and copies them to the IFS. Leaves out the tables of a [DB deployment](db-deployment.md). |
-| `transfer` | `transfer.transfer_to_target` | Copies the files of the deployment with `scp` to `remote_dir` on `host` |
+| `save` | `save_objects.save_objects_to_savf` | Checks that all objects exist, saves them into the save files and copies these to the IFS. If an object is missing, the step fails before anything is saved ([details](bugfixes/missing-objects-not-noticed.md)). With `clear_files`, physical files are emptied in the build library before. Leaves out the tables of a [DB deployment](db-deployment.md). |
+| `transfer` | `transfer.transfer_to_target` | Copies the directory of the deployment with `scp` into `remote_dir` on `host` (`{remote_dir}/{version}`) |
 | `target-prepare` | `target_prepare.init_deployment` | Creates the backup and remote deployment libraries and save files on the target |
-| `backup-old-objects` | `backup_old_objects.backup_objects_on_target` | Saves the objects which are going to be replaced into the backup library |
-| `perform-deployment` | `target_deployment.restore_objects_on_target` | Restores the objects with `RSTLIB`. Leaves out the tables which have been replaced by a [DB deployment](db-deployment.md), and fails if its cut-over hasn't been done yet. |
+| `backup-old-objects` | `backup_old_objects.backup_objects_on_target` | Saves the objects which are going to be replaced into the backup library, with a copy `backup-{library}.file` in the directory of the deployment |
+| `perform-deployment` | `target_deployment.restore_objects_on_target` | Restores the objects with `RSTLIB` from the save files in the directory of the deployment; with `execute_remote` from its copy in `remote_dir`. Leaves out the tables which have been replaced by a [DB deployment](db-deployment.md), and fails if its cut-over hasn't been done yet. `ALWOBJDIF(*ALL)` needs the special authority `*ALLOBJ`. Physical files (`pf`, `sqltable`) are only restored if they don't exist yet: the restore would replace their data. If one exists, nothing is restored and the step fails; use the DB deployment for it ([details](bugfixes/example-deployment-replaces-table-data.md)). |
 | `rollback-get-objects` | `rollback.get_objects_from_origin` | [Rollback](#rollback): adds the deployed objects of the deployment in the custom data (`project`, `version`) as new objects of the rollback. The original isn't changed. |
-| `rollback-restore` | `rollback.restore_objects` | [Rollback](#rollback): restores each library from the backup save file of the original (`RSTLIB`), objects which aren't ready are left out |
+| `rollback-restore` | `rollback.restore_objects` | [Rollback](#rollback): restores the objects which are ready from the backup save files of the original (`RSTLIB`). Existing physical files are left out |
 | `db-prepare`, `db-copy`, `db-cutover`, `db-cleanup` | `db_deployment.*` | [DB deployment](db-deployment.md) |
 | `load-objects-from-vscode` | `obi.load_objects_from_compile_list` | [VS Code build](#deployment-of-a-vs-code-build): creates the objects from the compile list which VS Code has sent. Step action in the workflow template |
 | `perform-vscode-deployment` | `obi.perform_deployment` | [VS Code build](#deployment-of-a-vs-code-build): restores the objects or creates them from their source, level by level. Step action in the workflow template |
@@ -239,14 +242,14 @@ How `DEPLOY` deploys an object:
 |---|---|
 | `.pf.file` | `CRTPF` if the file is new, then `CHGPF`: the data stays |
 | `.lf.file` | `DLTF` and `CRTLF` |
-| `.sqltable.file`, `.sqlview.file`, `.sqlindex.file` | `RUNSQLSTM` with the target library instead of the build library. Write `CREATE OR REPLACE`, otherwise an existing object is an error |
+| `.sqltable.file`, `.sqlview.file`, `.sqlindex.file` | `RUNSQLSTM` with the target library instead of the build library. An existing object is an error, so write `CREATE OR REPLACE`. An index has no `OR REPLACE`: write `DROP INDEX IF EXISTS …;` before its `CREATE INDEX` ([example](bugfixes/sql-index-create-or-replace.md)) |
 | All others | `RSTOBJ` from the save file |
 
 * If an object fails, the step stops. `Continue` goes on with this object.
 * i-Releaser, the build libraries and the production libraries are on the **same system**.
 * The compile list comes from the user, so names and paths are checked, and its shell commands aren't run: the library list is made from `LIBL`, or from the names of the libraries in `SET_LIBL` (`liblist -a ...`).
 * The extension leaves settings out of the compile list which are the same for all sources. `JOB_CCSID` is only used if it's set for a source type or a source.
-* `BACKUP` can fail for objects which don't exist in production yet, as `SAVLIB` doesn't find them. Check its log, then switch off the error check of this step.
+* `BACKUP` fails if a production library doesn't exist yet. New objects in an existing library are no problem: `SAVLIB` saves the others (checked on IBM i 7.5).
 * Large tables: use the [DB deployment](db-deployment.md) for them.
 
 ### Rollback
@@ -254,9 +257,11 @@ How `DEPLOY` deploys an object:
 The workflow `rollback_deployment` ([template](../etc/examples/workflows/rollback_deployment.json)) undoes a deployment with the backup which `backup-old-objects` made before the objects were replaced. Create it from its template in `Administration` → `Setup`, or copy the file. The [button on the deployment page](#scripts-of-custom-templates) starts it with `project` and `version` of the deployment.
 
 1. `START` (`rollback-get-objects`): the rollback gets the objects of the original which were deployed (`restored`, `finished`) as its own objects. Exclude the ones which should stay.
-2. `ROLLBACK` (`rollback-restore`): restores each production library from the save file in the backup library of the original (`b` + id of the deployment). It runs on the system where the backup is (`host`, `execute_remote`).
+2. `ROLLBACK` (`rollback-restore`): restores these objects of each production library from the save file in the backup library of the original (`b` + id of the deployment). It runs on the system where the backup is (`host`, `execute_remote`).
 
 * Objects which were new in the original deployment aren't in the backup: they stay.
+* Physical files (`pf`, `sqltable`) which exist aren't rolled back (warning): the restore would replace their current data with the data of the backup ([details](bugfixes/rollback-restores-old-table-data.md)). They keep their new definition, so check if the old programs can work with it.
+* Objects which the original created from their source (`source_only`: tables, views, indexes and logical files of a [VS Code build](#deployment-of-a-vs-code-build)) aren't rolled back (warning, also in the history of the original). The old version is in the save file of the backup library ([details](bugfixes/rollback-skips-source-objects-silently.md)).
 * Tables of the [DB deployment](db-deployment.md) aren't rolled back (warning): the old table is in the backup library of the original.
 * Refused: a running deployment, a rollback, a deployment without deployed objects.
 * The history and the [events](features/object-events.md) of the original show when the rollback started and finished (or failed). `meta_file.set_rollback_of(original)` links the two deployments: their pages link each other, and the timeline of an object of the original shows its events in the rollback.

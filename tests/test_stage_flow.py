@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import db_tools
 # Before meta_file (circular import)
-from modules import hooks, meta_file, workflow
+from modules import hooks, meta_file, stages, workflow
 from modules.db import app_sqlite, meta_file_data, stage_data
 from modules.meta_file_status import Meta_file_status
 from modules.stage_status import Status as Stage_Status
@@ -452,6 +452,60 @@ class TestTransitions(Stage_Flow_Setup, unittest.TestCase):
         with db.get_db_connection() as conn:
             with self.assertRaises(ValueError):
                 db.update_changes(conn.cursor(), 'stages', None, {'lib_mapping': '{}'}, None)
+
+
+
+class TestStageFlags(Stage_Flow_Setup, unittest.TestCase):
+    """docs/bugfixes/stage-flags-stored-as-text.md: scripts get booleans, not the text of the database"""
+
+    workflow_dict = {
+        'name': 'flags_wf',
+        'default_project': 'flags',
+        'stages': [
+            {'name': 'START', 'clear_files': True, 'lib_replacement_necessary': True, 'lib_mapping': {'prodlib': 'testlib'}, 'next_stages': ['OFF']},
+            {'name': 'OFF', 'clear_files': False, 'lib_replacement_necessary': False, 'lib_mapping': {'prodlib': 'testlib'}, 'next_stages': ['MAPPING']},
+            {'name': 'MAPPING', 'lib_mapping': {'prodlib': 'testlib'}, 'next_stages': ['END']},
+            {'name': 'END'},
+        ],
+    }
+
+    # A mapping without the flag is used, otherwise the objects would go to the production library
+    expected = {'START': (True, True), 'OFF': (False, False), 'MAPPING': (None, True), 'END': (None, None)}
+
+
+    def setUp(self):
+        super().setUp()
+        for name in ('OFF', 'MAPPING', 'END'):
+            stage_data.create_stage(self.mf.id, name, workflow.Workflow(dict=self.workflow_dict))
+
+
+    def flags(self) -> dict:
+        return {stage.name: (stage.clear_files, stage.lib_replacement_necessary) for stage in stage_data.get_stages(self.mf.id)}
+
+
+    def test_flags_are_booleans(self):
+
+        flags = self.flags()
+
+        self.assertEqual(flags, self.expected)
+        self.assertEqual({type(value) for values in flags.values() for value in values}, {bool, type(None)})
+
+
+    def test_flags_of_older_versions(self):
+        """They are stored as JSON text"""
+
+        with app_sqlite.get_db_connection() as conn:
+            conn.execute("UPDATE stages SET clear_files = CASE clear_files WHEN 1 THEN 'true' WHEN 0 THEN 'false' ELSE 'null' END, "
+                         "lib_replacement_necessary = CASE name WHEN 'START' THEN 'true' WHEN 'OFF' THEN 'false' ELSE 'null' END")
+            conn.commit()
+
+        self.assertEqual(self.flags(), self.expected)
+
+
+    def test_text_in_the_workflow_is_refused(self):
+        for key in ('clear_files', 'lib_replacement_necessary'):
+            with self.subTest(key), self.assertRaisesRegex(Exception, f"'{key}' has to be a bool"):
+                stages.Stage.validate({'name': 'START', key: 'false'})
 
 
 

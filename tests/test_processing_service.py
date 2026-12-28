@@ -573,6 +573,13 @@ if __name__ == '__main__':
 
 
 
+def is_running(pid: int) -> bool:
+    """Not a zombie: its parent may not have fetched its end yet"""
+    state = subprocess.run(['ps', '-o', 'stat=', '-p', str(pid)], capture_output=True, text=True).stdout.strip()
+    return state != '' and not state.startswith('Z')
+
+
+
 class TestHangingJobProcess(unittest.TestCase):
     """docs/bugfixes/job-abort-leaves-process-running.md"""
 
@@ -627,6 +634,71 @@ time.sleep(60)
         # It can't overwrite the status of its job afterwards
         processing_job_data.finish_job(job.id, Job_Status.FINISHED)
         self.assertEqual(processing_job_data.get_job(job.id).status, Job_Status.FAILED)
+
+    # Like a job: its commands have their own session. The second one is a child of the first, in one more session.
+    JOB_WITH_COMMANDS = """
+import fcntl, subprocess, sys, time
+f = open(sys.argv[1], 'a')
+fcntl.lockf(f, fcntl.LOCK_EX)
+inner = "import subprocess, time; p = subprocess.Popen(['sleep', '60'], start_new_session=True); print(p.pid, flush=True); time.sleep(60)"
+command = subprocess.Popen([sys.executable, '-c', inner], stdout=subprocess.PIPE, text=True, start_new_session=True)
+print(command.pid, command.stdout.readline().strip(), flush=True)
+command.wait()
+open(sys.argv[2], 'w').write('next step')
+time.sleep(60)
+"""
+
+    def start_job_with_commands(self, job_id: int) -> tuple[subprocess.Popen, list[int], str]:
+        lock_file = processing_service.get_job_lock_file(job_id)
+        os.makedirs(os.path.dirname(lock_file), exist_ok=True)
+        next_step = f"{lock_file}.next_step"
+        process = subprocess.Popen([sys.executable, '-c', self.JOB_WITH_COMMANDS, lock_file, next_step], stdout=subprocess.PIPE, text=True, start_new_session=True)
+        commands = [int(pid) for pid in process.stdout.readline().split()]
+        self.assertEqual(len(commands), 2)
+
+        def kill():
+            for pid in [process.pid, *commands]:
+                processing_service.signal_group(pid, signal.SIGKILL)
+            process.wait()
+
+        self.addCleanup(kill)
+        return process, commands, next_step
+
+    def assert_ended(self, pids: list[int]) -> None:
+        end = time.time() + 10
+        while running := [pid for pid in pids if is_running(pid)]:
+            self.assertLess(time.time(), end, f"Still running: {running}")
+            time.sleep(0.1)
+
+    def test_commands_of_the_job_are_ended(self):
+        """docs/bugfixes/hanging-job-leaves-command-running.md"""
+
+        job, placeholder = self.hanging_job(hold_lock=False)
+        placeholder.kill()
+        placeholder.wait()
+        process, commands, next_step = self.start_job_with_commands(job.id)
+        other = subprocess.Popen(['sleep', '60'], start_new_session=True)
+        self.addCleanup(lambda: (other.kill(), other.wait()))
+        processing_job_data.set_job_pid(job.id, process.pid)
+        with app_sqlite.get_db_connection() as conn:
+            conn.execute("UPDATE processing_jobs SET heartbeat = ? WHERE id = ?", (time.time() - constants.C_SERVICE_HEARTBEAT_TIMEOUT - 10, job.id))
+            conn.commit()
+
+        self.assertEqual([j.id for j in processing_service.recover_orphans()], [job.id])
+
+        self.assert_ended([process.pid, *commands])
+        self.assertFalse(os.path.exists(next_step), 'the job must not go on when its command has been ended')
+        self.assertIsNone(other.poll(), 'a process which is not of the job')
+
+    def test_job_is_ended_if_its_commands_cannot_be_found(self):
+
+        job, process = self.hanging_job(hold_lock=True)
+
+        with patch.object(processing_service.subprocess, 'run', side_effect=FileNotFoundError('ps')), self.assertLogs(level='ERROR') as logs:
+            processing_service.recover_orphans()
+
+        self.assertIsNotNone(process.wait(timeout=15))
+        self.assertIn('they may still be running', '\n'.join(logs.output))
 
     def test_other_process_with_the_pid_is_not_ended(self):
 

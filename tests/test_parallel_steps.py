@@ -96,6 +96,89 @@ class Parallel_Test(unittest.TestCase):
 
 
 
+class TestObjectChecks(Parallel_Test):
+    """IBM_i_commands.get_missing_objects and object_exists, with a `cl` which knows some objects"""
+
+
+    def setUp(self):
+
+        super().setUp()
+
+        bin_dir = self.path('bin')
+        os.makedirs(bin_dir)
+        with open(os.path.join(bin_dir, 'cl'), 'w') as f:
+            f.write(f"""#!/bin/bash
+case "$2" in
+  dspjoblog) echo "Job log"; exit 0;;
+  *MEET*) {self.meet('$$', 3)};;
+  *THERE*) exit 0;;
+  *NOLIB*) echo "CPF9810: Library NOLIB not found." >&2; exit 255;;
+  *SECRET*) echo "CPF9802: Not authorized to object SECRET in LIB." >&2; exit 255;;
+  *) echo "CPF9801: Object in library LIB not found." >&2; exit 255;;
+esac
+""")
+        os.chmod(os.path.join(bin_dir, 'cl'), 0o755)
+
+        p = patch.dict(os.environ, {'PATH': f"{bin_dir}:{os.environ['PATH']}"})
+        p.start()
+        self.addCleanup(p.stop)
+
+        self.result = []
+
+
+    def run_check(self, objects: list) -> da.Deploy_Action:
+
+        def check_objects(meta_file, stage_obj, action):
+            self.result.append(IBM_i_commands(meta_file).get_missing_objects(stage_obj, action, objects))
+
+        script = self.add_script(check_objects)
+        self.run_stage()
+        return script
+
+
+    def test_missing_objects(self):
+
+        script = self.run_check([('LIB/THERE', '*PGM'), ('LIB/$GONE', '*PGM'), ('NOLIB/X', '*FILE'), ('LIB/THERE2', '*FILE')])
+
+        self.assertEqual(self.result, [[('LIB/$GONE', '*PGM'), ('NOLIB/X', '*FILE')]])
+
+        # A missing object is an answer, not an error of the step
+        self.assertEqual(script.status, Cmd_Status.FINISHED)
+        self.assertEqual(self.stored_stage().status, stage_status.Status.FINISHED)
+        self.assertEqual(len(self.stored_stage().actions[-1].sub_actions), 4)
+
+
+    def test_checks_run_at_the_same_time(self):
+        self.run_check([(f"LIB/MEET{i}", '*PGM') for i in range(3)])
+        self.assertEqual(self.result, [[]])
+
+
+    def test_nothing_to_check(self):
+        self.run_check([])
+        self.assertEqual(self.result, [[]])
+
+
+    def test_failed_check_is_an_error(self):
+
+        with self.assertRaises(Command_Exception):
+            self.run_check([('LIB/THERE', '*PGM'), ('LIB/SECRET', '*PGM')])
+
+        self.assertEqual(self.result, [])
+        self.assertIn('The check if LIB/SECRET exists has failed: CPF9802', read_log(self.stored_stage().actions[-1].run_history[-1].stderr))
+
+
+    def test_object_exists(self):
+
+        def check_object(meta_file, stage_obj, action):
+            cmd = IBM_i_commands(meta_file)
+            self.result += [cmd.object_exists(stage_obj, action, name) for name in ('LIB/THERE', 'LIB/GONE')]
+
+        self.add_script(check_object)
+        self.run_stage()
+        self.assertEqual(self.result, [True, False])
+
+
+
 class TestGroups(Parallel_Test):
 
 

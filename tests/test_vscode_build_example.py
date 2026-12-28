@@ -12,6 +12,7 @@ from modules import deploy_version  # noqa: F401
 from modules import deploy_action, workflow
 from modules.db import meta_file_data
 from modules.db_deployment import objects as db_objects
+from modules.cmd_status import Status as Cmd_Status
 from modules.object_status import Status as Obj_Status
 
 
@@ -48,6 +49,9 @@ class TestVscodeBuildExample(unittest.TestCase):
         self.fail_on = None
 
         def execute(_, stage, action, continue_run=True):
+            if action.cmd.startswith('CHKOBJ'):  # The objects have been built
+                action.status = Cmd_Status.FINISHED
+                return
             self.commands.append(action.cmd)
             if self.fail_on and self.fail_on in action.cmd:
                 raise RuntimeError('CPF3780')
@@ -65,7 +69,7 @@ class TestVscodeBuildExample(unittest.TestCase):
         logger.setLevel(logging.CRITICAL)
 
         self.obi = load_example_script('obi')
-        self.stage = SimpleNamespace(name='DEPLOY', lib_replacement_necessary=False, lib_mapping={}, clear_files=False, actions=[])
+        self.stage = SimpleNamespace(name='DEPLOY', lib_replacement_necessary=False, lib_mapping={}, clear_files=False, execute_remote=False, remote_dir=None, actions=[])
 
 
     def source(self, path: str, text: str='source', **changes) -> dict:

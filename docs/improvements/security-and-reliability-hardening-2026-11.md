@@ -38,7 +38,7 @@
 
 - [ ] Test for item 1: a hanging `sign_on` still counts against `C_LOGIN_MAX_PARALLEL` after the login timeout until the thread exits, and returns `503`.
 - [ ] Test for item 2: concurrent threads reading permissions while another reloads/writes `user_permissions.json` never see partial state or raise `RuntimeError`/`KeyError`.
-- [ ] Test for item 3: audit entries starting with `=`, `+`, `-`, `@` are neutralized in `/settings/audit.csv`.
+- [x] Test for item 3: audit entries starting with `=`, `+`, `-`, `@` are neutralized in `/settings/audit.csv`. Done on 2026-12-27 ([details](../bugfixes/audit-csv-formulas.md)).
 - [ ] Test for item 4: `server_sessions` resolves the same session directory regardless of `cwd`.
 - [ ] Test for item 6: QSYS placeholders referencing `meta_file[deploy_objects]` reject unsafe characters; the internal values (project, version, libraries, `meta_dir`) still pass.
 - [ ] Test for item 8: `is_same_origin` accepts `Host: Example.COM` with `Origin: https://example.com`.

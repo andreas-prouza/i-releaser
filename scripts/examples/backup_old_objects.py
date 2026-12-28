@@ -27,7 +27,7 @@ def backup_objects_on_target(meta_file: mf.Meta_File, stage_obj: s.Stage, action
 
     last_action = action
     meta_file.deploy_objects.set_objects_status(Obj_Status.IN_BACKUP)
-    deployment_dir = meta_file.meta_dir
+    deployment_dir = ibm_i_commands.IBM_i_commands.get_deployment_dir(stage_obj, meta_file.meta_dir)
 
     for lib in meta_file.deploy_objects.get_lib_list_from_prod():
 
@@ -56,11 +56,12 @@ def backup_objects_on_target(meta_file: mf.Meta_File, stage_obj: s.Stage, action
         last_action = action.sub_actions.add_action(sub_action)
         cmd.execute_action(stage=stage_obj, action=last_action)
 
-        # Copy save file to IFS
+        # Copy save file to IFS. Not `{lib}.file`: that's the save file with the new objects (save_objects.py),
+        # if they are built in a library with the name of the production library.
         savf_ifs_qsys = (
             f"/qsys.lib/{meta_file.backup_deploy_lib}.lib/{lib}.file"
         )
-        savf_ifs_target = f"{deployment_dir}/{lib}.file"
+        savf_ifs_target = f"{deployment_dir}/backup-{lib}.file"
 
         last_added_action = action.sub_actions.add_action(da.Deploy_Action(
             cmd=f"CPYTOSTMF FROMMBR('{savf_ifs_qsys}') TOSTMF('{savf_ifs_target}') STMFOPT(*REPLACE)",

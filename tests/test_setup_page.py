@@ -476,7 +476,22 @@ def test_test_deployment_runs_its_first_stage(start):
     assert boss.wait_for_stage(data['meta_file_id'], 'START')['status'] == 'finished'
     assert boss.get_deployment(data['meta_file_id'])['general']['project'] == 'test'
 
-    # As long as it's open, the next one would wait for it
+    # Deployments of the example don't wait for each other
+    assert boss.post_json('/api/setup/test_deployment')[0] == 200
+
+
+def test_open_test_deployment_blocks_the_next_one(start):
+    """The example of an older installation: as long as a deployment is open, the next one would wait for it"""
+
+    example = read_example('parallel_example')
+    del example['parallel_deployment_execution_allowed']
+    server = start(workflows={'parallel_example': example})
+    boss = server.client('boss')
+
+    status, data = boss.post_json('/api/setup/test_deployment')
+    assert status == 200, data
+    assert boss.wait_for_stage(data['meta_file_id'], 'START')['status'] == 'finished'
+
     status, data = boss.post_json('/api/setup/test_deployment')
     assert status == 409 and 'has an open deployment' in data['message']
     page = boss.get('/settings/setup', headers=HTML)[2]

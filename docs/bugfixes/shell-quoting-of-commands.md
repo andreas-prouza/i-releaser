@@ -1,6 +1,6 @@
 # QSYS and remote commands are changed by the shell
 
-- **Status:** ready (Implemented. Open: the check on IBM i.)
+- **Status:** finished (checked on IBM i 7.5 on 2026-12-27)
 - **Type:** security / bug
 - **Priority:** P1
 - **Found:** 2026-10-23, reproduced
@@ -39,7 +39,7 @@ The remote shell parses the command again.
 
 - [x] Unit test: `cl` replaced by a stub which writes its arguments → commands with `$`, `#`, `@`, `"`, `'`, `\` and backticks arrive unchanged.
 - [x] Unit test: the same through `ssh` (stub which runs the command with `sh -c`).
-- [ ] Checked on IBM i: `CRTDTAARA DTAARA(QTEMP/$TEST) TYPE(*CHAR)` creates `$TEST`.
+- [x] Checked on IBM i: `CRTDTAARA DTAARA(QTEMP/$TEST) TYPE(*CHAR)` creates `$TEST`.
 
 
 ## Non-goals

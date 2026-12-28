@@ -149,6 +149,8 @@ class PermissionKonfig:
     # The same, by the name in lower case: names are compared without case (IBM i profiles have no case)
     _users_by_name: Dict[str, permissions.User] = {}
     _roles_by_name: Dict[str, permissions.Role] = {}
+    # Why the file can't be used, None if it's valid. The permissions loaded before stay valid meanwhile.
+    load_error: str|None = None
 
 
     @staticmethod
@@ -228,7 +230,12 @@ class PermissionKonfig:
 
     @staticmethod
     def check_reload(force: bool=False):
-        """force: read the file now, not only every few seconds (before a change)"""
+        """
+        Reads the file again if it has changed. An invalid file (docs/bugfixes/invalid-permission-stops-web-app.md) is no
+        exception: the permissions loaded before stay valid, see `load_error`.
+
+        force: read the file now, not only every few seconds. Before a change use `reload_for_change`.
+        """
 
         current_time = time.time()
 
@@ -240,24 +247,29 @@ class PermissionKonfig:
             PermissionKonfig.__last_loaded = current_time
 
             if file_hash == PermissionKonfig.__file_hash:
+                PermissionKonfig.load_error = None
                 return
 
             try:
                 data = files.getJson(constants.C_USER_PERMISSIONS, retry=True)
-            except Exception as e:
-                data = None
-                logging.error(f"Could not load permissions from {constants.C_USER_PERMISSIONS}: {e}. The permissions loaded before stay valid.")
+                if not isinstance(data, dict):
+                    raise ValueError("not a JSON object")
 
-            if not isinstance(data, dict):
+                user_permissions = data.get('users', {})
+                role_permissions = data.get('roles', {})
+
+                # Convert string permissions to PermissionAction objects
+                # Before they are used: requests run in parallel threads
+                PermissionKonfig.convert_permissions('user', user_permissions)
+                PermissionKonfig.convert_permissions('role', role_permissions)
+                use_role_names(user_permissions, role_permissions)
+
+            except Exception as e:
+                PermissionKonfig.load_error = str(e)
+                logging.error(f"Could not load permissions from {constants.C_USER_PERMISSIONS}: {e}. The permissions loaded before stay valid.")
                 return
 
-            user_permissions = data.get('users', {})
-            role_permissions = data.get('roles', {})
-
-            # Convert string permissions to PermissionAction objects
-            # Before they are used: requests run in parallel threads
-            PermissionKonfig.convert_permissions('user', user_permissions)
-            PermissionKonfig.convert_permissions('role', role_permissions)
+            PermissionKonfig.load_error = None
             PermissionKonfig.user_permissions = user_permissions
             PermissionKonfig.role_permissions = role_permissions
             logging.debug(f"Reloaded user permissions: {PermissionKonfig.user_permissions}")
@@ -271,7 +283,33 @@ class PermissionKonfig:
 
 
     @staticmethod
+    def reload_for_change() -> None:
+        """
+        Before a change: reads the file now.
+
+        Raises:
+            errors.Conflict_Error: The file is invalid. A change would overwrite it with the permissions loaded before.
+        """
+
+        PermissionKonfig.check_reload(force=True)
+
+        if PermissionKonfig.load_error is not None:
+            raise errors.Conflict_Error(f"{constants.C_USER_PERMISSIONS} is invalid, nothing has been changed: {PermissionKonfig.load_error}")
+
+
+
+    @staticmethod
     def convert_permissions(type:str, user_permissions: dict):
+        """
+        Raises:
+            ValueError: Unknown permission, with the user or role which has it
+        """
+
+        def get_action(value: str) -> permissions.PermissionAction:
+            try:
+                return permissions.PermissionAction(value)
+            except ValueError:
+                raise ValueError(f"{type} '{user}': '{value}' is not a permission") from None
 
         logging.debug(f"{user_permissions=}")
         for user, user_items in user_permissions.items():
@@ -281,7 +319,7 @@ class PermissionKonfig:
             if 'general' in perm.keys():
                 for gp in perm.get('general', []):
                     if isinstance(gp, str):
-                        user_permissions[user]['permissions']['general'][perm['general'].index(gp)] = permissions.PermissionAction(gp)
+                        user_permissions[user]['permissions']['general'][perm['general'].index(gp)] = get_action(gp)
 
             for wf, wf_permissions in list(perm.get('workflows', {}).items()):
 
@@ -289,17 +327,17 @@ class PermissionKonfig:
 
                     for i, sp in enumerate(user_permissions[user]['permissions']['workflows'][wf]['stages'][stage]):
                         if isinstance(sp, str):
-                            user_permissions[user]['permissions']['workflows'][wf]['stages'][stage][i] = permissions.PermissionAction(sp)
+                            user_permissions[user]['permissions']['workflows'][wf]['stages'][stage][i] = get_action(sp)
 
                 if 'general' in wf_permissions.keys():
                     for i, wfp in enumerate(wf_permissions.get('general', [])):
                         if isinstance(wfp, str):
-                            user_permissions[user]['permissions']['workflows'][wf]['general'][i] = permissions.PermissionAction(wfp)
+                            user_permissions[user]['permissions']['workflows'][wf]['general'][i] = get_action(wfp)
 
             if 'general' in perm.keys():
                 for i, gp in enumerate(perm.get('general', [])):
                     if isinstance(gp, str):
-                        user_permissions[user]['permissions']['general'][i] = permissions.PermissionAction(gp)
+                        user_permissions[user]['permissions']['general'][i] = get_action(gp)
 
             new_permi = None
 
@@ -420,14 +458,29 @@ def is_user_profile(name: str) -> bool:
 
 
 
+def use_role_names(users: dict, roles: dict) -> None:
+    """
+    The roles of the users get the name as it's written in `roles`: names have no case (docs/bugfixes/role-names-case.md),
+    but the permissions page and its changes compare them. Unknown roles stay as they are.
+    """
+
+    names = {str(name).lower(): name for name in roles}
+
+    for user in users.values():
+        user.roles = list(dict.fromkeys(names.get(str(role).lower(), role) for role in user.roles))
+
+
+
 def has_admin(users: dict, roles: dict) -> bool:
-    """At least one user has `admin`, own or from a role"""
+    """At least one user has `admin`, own or from a role. Names of roles are compared without case."""
+
+    roles_by_name = {str(name).lower(): role for name, role in roles.items()}
 
     for user in users.values():
         if Action.ADMIN in user.permissions.general:
             return True
         for role in user.roles:
-            role_obj = roles.get(role) or roles.get(str(role).lower())
+            role_obj = roles_by_name.get(str(role).lower())
             if role_obj is not None and Action.ADMIN in role_obj.permissions.general:
                 return True
     return False

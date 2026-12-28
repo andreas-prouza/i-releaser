@@ -9,16 +9,17 @@ from modules.object_status import Status as Obj_Status
 
 
 def transfer_to_target(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da.Deploy_Action) -> None:
-    """Transfer all SAVFs to the target system
+    """Copies the directory of the deployment (with the save files of `save_objects.py`) into `remote_dir` of the target system.
+    `remote_dir` has to exist there.
 
     Args:
         stage (str): _description_
     Example:
-        scp -rp /dir/deployment1 target_server:~/also-a-dir
+        scp -rp /i-releaser/meta/erp/2026-12-27/42 target_server:/home/deploy/erp    -> /home/deploy/erp/42
     """
 
     actions = stage_obj.actions
-    deployment_dir = os.path.dirname(os.path.realpath(meta_file.meta_dir))
+    deployment_dir = meta_file.meta_dir
     meta_file.deploy_objects.set_objects_status(Obj_Status.IN_TRANSVER)
 
     cmd = ibm_i_commands.IBM_i_commands(meta_file)

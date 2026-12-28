@@ -1,3 +1,32 @@
+# [Unreleased]
+
+* Example script `target_deployment.py`, **data loss**: the restore replaced physical files and SQL tables together with their data. Now they are only restored if they don't exist yet. Otherwise the step fails before anything is restored; use the [DB deployment](docs/db-deployment.md) for them ([details](docs/bugfixes/example-deployment-replaces-table-data.md))
+* Example script `rollback.py`, **data loss**: the rollback restored everything in the backup, also objects which the original deployment hasn't deployed, and replaced physical files together with their current data. Now it only restores deployed objects and leaves out existing physical files, with a warning ([details](docs/bugfixes/rollback-restores-old-table-data.md))
+* Example scripts `save_objects.py` and `target_deployment.py`: if a build library has objects for more than one production library, only the ones of the first library were deployed, but all had the status `restored` ([details](docs/bugfixes/example-deployment-two-production-libraries.md))
+* Example script `save_objects.py`: an object which doesn't exist in the build library wasn't noticed, and had the status `restored`. Now `save` fails and names all missing objects before anything is saved ([details](docs/bugfixes/missing-objects-not-noticed.md))
+* Scripts: `IBM_i_commands.object_exists` and `get_missing_objects` check if objects exist on the system of the stage ([how](docs/scripts.md#run-commands-from-a-script))
+* Workflow: `clear_files: true` and `lib_replacement_necessary: false` of a stage had no effect, because scripts got them as text ([details](docs/bugfixes/stage-flags-stored-as-text.md))
+* Workflow template `deploy_2_test`: it couldn't deploy, because the restore didn't find the save files. The transfer copied all deployments of the day, and the backup could replace the save file with the new objects ([details](docs/bugfixes/example-deployment-save-files.md))
+* Example script `target_deployment.py`: SQL functions are restored as `*SRVPGM` ([details](docs/bugfixes/sql-functions-not-restored.md))
+* A misspelled permission in `etc/user_permissions.json` stopped the start of the web app and made requests fail. Now the permissions loaded before stay valid, the log names the user and the value, and changes are refused until the file is corrected ([details](docs/bugfixes/invalid-permission-stops-web-app.md))
+* Security: the CSV of the audit log can't contain formulas anymore, e.g. from the user name of a failed login ([details](docs/bugfixes/audit-csv-formulas.md))
+* `/show_details/{project}/{version}` and the rollback of a deleted deployment say that it has been deleted, instead of an internal error ([details](docs/bugfixes/page-of-deleted-deployment.md))
+* Processing service: if a job hangs and is ended, its running command is ended too. Before, e.g. a restore went on although the stage was `failed` and could be started again ([details](docs/bugfixes/hanging-job-leaves-command-running.md))
+* Example script `rollback.py`: objects which the original deployment created from their source (tables, views, indexes, logical files of a VS Code build) were left out without a message. Now there are warnings, and the history and the event of the original name them ([details](docs/bugfixes/rollback-skips-source-objects-silently.md))
+* Example script `build.py`: all git steps failed, because a constant was missing ([details](docs/bugfixes/build-template-git-steps-fail.md))
+* Permissions page: a role written with other capital letters in `etc/user_permissions.json` blocked every change ([details](docs/bugfixes/role-names-case.md))
+* `setup3.13.sh --admin` in the update of an installation older than 4.1.0: the audit entry of the administrator got lost, with an SQL error in the output ([details](docs/bugfixes/first-admin-audit-entry-lost.md))
+* Workflow template `parallel_example`: its parallel stages can run at the same time ([details](docs/bugfixes/parallel-example-not-parallel.md))
+* Docs: how to write the source of an SQL index, `CREATE OR REPLACE` doesn't exist for it ([details](docs/bugfixes/sql-index-create-or-replace.md))
+
+## Before you update
+
+* If you use the example scripts `save_objects.py`, `transfer.py`, `backup_old_objects.py`, `target_deployment.py`, `rollback.py` or `build.py` in `scripts/`: copy them again from `scripts/examples/`, all of them together. With `execute_remote`, they expect the files of the deployment in `remote_dir`, an absolute path of an existing directory
+* **Copy `save_objects.py` before you run a deployment with `clear_files: true`:** the flag works now, and `save` empties the physical files in the build library. The old script also does this if the build library is the production library
+* `save_objects.py` stops at objects which don't exist in the build library. Workflows which ran until now with such objects in their list fail: correct the list or exclude the objects
+* `lib_replacement_necessary: false` works now: the objects of this stage go into the production library, also if it has a `lib_mapping`
+* Own scripts: `stage_obj.clear_files` and `stage_obj.lib_replacement_necessary` are `True`, `False` or `None`, not the text `'true'`, `'false'` or `'null'`
+
 # 4.3.0
 
 * [Events of objects](docs/features/object-events.md): what happened to an object and when. Each saved status change (also `saving`, `restoring`, ...), `ready`, level and properties of an object are recorded with stage, step, user and time; approvals of the four-eyes check too. Scripts record their own events with `object_events.add` (e.g. a finding of a check for one object, [how](docs/scripts.md#events-of-objects)). The object dialog of the deployment page shows the timeline of the object, the new page `Events` all events with filters (object, `ORD*`, event, level, stage, user, time) and an export as CSV

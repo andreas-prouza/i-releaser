@@ -1,6 +1,6 @@
 # Known vulnerabilities in dependencies
 
-- **Status:** ready (only the install on IBM i is open)
+- **Status:** finished (installed with `setup3.13.sh` on IBM i 7.5 on 2026-12-27). The advisories which stay open for starlette 0.50 are assessed in the [technical notes](../technik.md#known-vulnerabilities)
 - **Type:** security
 - **Priority:** P1
 - **Found:** 2026-11-01, `pip-audit -r requirements.txt`
@@ -33,8 +33,8 @@ Details: [technik.md](../technik.md#known-vulnerabilities).
 - [x] PYSEC-2026-249: the login form is only read up to 4 KB and with a known length (`test_large_login_form_is_not_read`, `test_login_form_without_length_is_not_read`).
 - [x] PYSEC-2026-161: fixed in [host-header-skips-login-check](host-header-skips-login-check.md).
 - [x] All tests pass.
-- [ ] The packages install on IBM i (`fastapi` 0.125.0 adds `annotated-doc`, pure Python).
-- [ ] Web app checked in a browser.
+- [x] The packages install on IBM i (`fastapi` 0.125.0 adds `annotated-doc`, pure Python).
+- [x] Web app checked in a browser (the browser tests run with these versions).
 
 
 ## Non-goals

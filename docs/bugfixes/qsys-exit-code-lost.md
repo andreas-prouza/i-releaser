@@ -1,6 +1,6 @@
 # The exit code of a QSYS command gets lost
 
-- **Status:** ready (Implemented. Open: the check on a real IBM i, see below.)
+- **Status:** finished (checked on IBM i 7.5 on 2026-12-27)
 - **Type:** bug
 - **Priority:** P2
 - **Found:** 2026-11-01, reproduced with a simulated `cl`
@@ -32,7 +32,7 @@ Reproduction: a `cl` which ends with exit code 1 and without output on stderr â†
 - [x] Test: the job log of a failed command is stored.
 - [x] Test: `dspjoblog` fails, the command doesn't â†’ `finished`.
 - [x] On an IBM i: a failed command has an exit code other than 0 (`DLTF` of a missing file: `rc=-1`).
-- [ ] On an IBM i: a successful command has the exit code 0.
+- [x] On an IBM i: a successful command has the exit code 0.
 
 
 ## Non-goals

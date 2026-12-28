@@ -39,7 +39,7 @@ No Alembic: it would be a new package, for a handful of small updates.
 
 ### Version
 
-The application version is in the file `VERSION`. It has to match the first line of `CHANGELOG.md` (there is a test).
+The application version is in the file `VERSION`. It has to match the newest version in `CHANGELOG.md` (there is a test). Changes which aren't released yet are above it under `# [Unreleased]`.
 
 
 ## Decisions

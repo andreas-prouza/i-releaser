@@ -17,6 +17,8 @@ C_DEFAULT_STEP_ACTION = f'{C_LOCAL_BASE_DIR}/etc/default_step_action.json'
 C_META_DIR = f"{C_LOCAL_BASE_DIR}/meta/{{project}}/{{create_date}}/{{deploy_version}}"
 
 C_OBJECT_LIST = './build-output/object-list.txt'
+# Objects which the build has created (build.update_compiled_object_status)
+C_COMPILED_OBJECT_LIST = './build-output/compiled.txt'
 
 # Directories for object lists given to the Web API, in addition to the build_dir of the workflow's stages
 C_OBJECT_LIST_DIRS = []

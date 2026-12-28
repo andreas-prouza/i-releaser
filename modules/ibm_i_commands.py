@@ -9,7 +9,7 @@ import time
 from io import StringIO
 
 from etc import constants
-from modules import meta_file, object_events, output_capture, parallel_steps, placeholders, processing_job, scripts_loader
+from modules import files, meta_file, object_events, output_capture, parallel_steps, placeholders, processing_job, scripts_loader
 from modules import deploy_action as da
 from modules import run_history
 from modules import stages as s
@@ -249,6 +249,85 @@ class IBM_i_commands:
             os.killpg(process.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
+
+
+
+    def object_exists(self, stage: s.Stage, action: da.Deploy_Action, name: str, obj_type: str='*FILE') -> bool:
+        """
+        For scripts: checks an object (`LIB/NAME`) with a sub-step of `action`, on the system the QSYS commands of the stage run on.
+
+        Raises:
+            Command_Exception: It can't be found out, e.g. no connection. That's not a `no`.
+        """
+        return self.get_missing_objects(stage, action, [(name, obj_type)]) == []
+
+
+
+    def get_missing_objects(self, stage: s.Stage, action: da.Deploy_Action, objects: list[tuple[str, str]]) -> list[tuple[str, str]]:
+        """
+        For scripts: like `object_exists` for many objects. The checks run in parallel (`C_MAX_PARALLEL_STEPS`).
+
+        Args:
+            objects: (`LIB/NAME`, type), e.g. ('PRODLIB/ORDERS', '*FILE')
+
+        Returns:
+            list: The ones which don't exist
+
+        Raises:
+            Command_Exception: It can't be found out for one of them
+        """
+
+        checks = []
+
+        for name, obj_type in objects:
+            check = action.sub_actions.add_action(da.Deploy_Action(
+                cmd=f"CHKOBJ OBJ({name}) OBJTYPE({obj_type})",
+                environment=da.Command_Type.QSYS,
+                processing_step=action.processing_step,
+                stage=stage.name,
+                check_error=False,
+                parallel_group='check-objects',
+                parallel=True
+            ))
+            checks.append((name, obj_type, check))
+            self.execute_action(stage=stage, action=check)
+
+        self.wait_for_parallel_actions()
+
+        return [(name, obj_type) for name, obj_type, check in checks if not self._is_found(name, check)]
+
+
+
+    @staticmethod
+    def _is_found(name: str, check: da.Deploy_Action) -> bool:
+
+        if check.status == Cmd_Status.FINISHED:
+            return True
+
+        error = str(check.run_history[-1].stderr or '') if check.run_history else ''
+        if error.startswith('file://'):  # Saved output is stored in a file
+            error = files.readFile(error.removeprefix('file://'))
+
+        # CPF9801: object not found, CPF9810: library not found
+        if 'CPF9801' in error or 'CPF9810' in error:
+            return False
+
+        raise Command_Exception(f"The check if {name} exists has failed: {error.strip()}")
+
+
+
+    @staticmethod
+    def get_deployment_dir(stage: s.Stage, meta_dir: str) -> str:
+        """
+        For scripts: where the QSYS commands of a stage find the files of the deployment (docs/bugfixes/example-deployment-save-files.md).
+        On this system it's `meta_dir`. If the commands run on the target system, it's the copy which the transfer
+        has put into `remote_dir`.
+        """
+
+        if not stage.execute_remote or not stage.remote_dir:
+            return meta_dir
+
+        return os.path.join(stage.remote_dir, os.path.basename(meta_dir.rstrip('/')))
 
 
 

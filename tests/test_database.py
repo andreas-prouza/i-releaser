@@ -249,7 +249,12 @@ class TestUpdates(Database_Test):
             self.assertEqual(version.APP_VERSION, f.read().strip())
 
         with open(os.path.join(os.path.dirname(__file__), '..', 'CHANGELOG.md')) as f:
-            self.assertEqual(f.readline().strip(), f"# {version.APP_VERSION}")
+            headings = [line.strip() for line in f if line.startswith('# ')]
+
+        # Changes which aren't released yet are above the newest version
+        if headings[0] == '# [Unreleased]':
+            headings.pop(0)
+        self.assertEqual(headings[0], f"# {version.APP_VERSION}")
 
         self.assertFalse(hasattr(constants, 'C_APP_VERSION'))
 

@@ -60,13 +60,7 @@ def is_missing() -> bool:
     except FileNotFoundError:
         return True
 
-    if permission_config.has_admin(_without_sample(konfig.user_permissions), konfig.role_permissions):
-        return False
-
-    try:
-        return isinstance(files.getJson(constants.C_USER_PERMISSIONS), dict)
-    except Exception:
-        return False
+    return konfig.load_error is None and not permission_config.has_admin(_without_sample(konfig.user_permissions), konfig.role_permissions)
 
 
 
@@ -82,12 +76,9 @@ def check_possible() -> None:
 
     # An invalid file keeps the values loaded before (none): it must not be overwritten with them
     try:
-        valid = isinstance(files.getJson(constants.C_USER_PERMISSIONS), dict)
-        konfig.check_reload(force=True)
-    except Exception as e:
+        konfig.reload_for_change()
+    except OSError as e:
         raise errors.Conflict_Error(f"{constants.C_USER_PERMISSIONS} can't be read, nothing has been changed: {e}") from e
-    if not valid:
-        raise errors.Conflict_Error(f"{constants.C_USER_PERMISSIONS} is not a JSON object, nothing has been changed")
 
     if permission_config.has_admin(_without_sample(konfig.user_permissions), konfig.role_permissions):
         raise errors.Conflict_Error("There is already an administrator. Users are maintained in the web app: Administration → Permissions")
@@ -150,7 +141,13 @@ def _write_audit(name: str) -> None:
     if not os.path.exists(constants.C_APP_DB_FILE):
         return
 
-    from modules.db import audit_data
+    from modules.db import app_sqlite, audit_data
+
+    # The setup of an update runs before the web app updates the database: an old one has no audit log yet
+    with app_sqlite.get_db_connection() as conn:
+        app_sqlite.create_audit_table(conn.cursor())
+        conn.commit()
+
     audit_data.add('permissions_changed', object=f"user {name}", details={'added': [f"role: {ROLE}"], 'source': 'command line', 'os_user': current_user.get_os_user()})
 
 

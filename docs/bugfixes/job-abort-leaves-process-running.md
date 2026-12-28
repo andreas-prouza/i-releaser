@@ -1,6 +1,6 @@
 # A job without heartbeat is set to failed, but its process keeps running
 
-- **Status:** ready (implemented 2026-11-24, tested with `tests/test_processing_service.py`, class `TestHangingJobProcess`. Open: `lockf` of a job and `killpg` checked on an IBM i)
+- **Status:** finished (2026-11-24, tested with `tests/test_processing_service.py`, class `TestHangingJobProcess`; checked on IBM i 7.5 on 2026-12-27). The commands of the job: [see here](hanging-job-leaves-command-running.md)
 - **Type:** bug
 - **Priority:** P2
 - **Found:** 2026-11-23, code review

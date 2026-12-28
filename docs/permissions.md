@@ -93,7 +93,9 @@ Administrators maintain users, roles and permissions in the web app (`Administra
 
 ## Configuration file
 
-`etc/user_permissions.json`. User, workflow and stage names are in **lower case**.
+`etc/user_permissions.json`. User, workflow and stage names are in **lower case**. Names of roles are compared without case.
+
+The web app reads the file again a few seconds after a change. If it's invalid (JSON, a permission which doesn't exist), the permissions loaded before stay valid, the log names the error, and changes in the web app are refused until it's corrected. After a restart with an invalid file nobody can log in until then.
 
 ```json
 {

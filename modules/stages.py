@@ -58,6 +58,10 @@ class Stage:
                 if hasattr(self, k):
                     setattr(self, k, v)
 
+        # A mapping without the flag is used. Otherwise the objects would go to the production library without a warning
+        if self.lib_replacement_necessary is None and self.lib_mapping:
+            self.lib_replacement_necessary = True
+
         if isinstance(self.create_time, str):
             self.create_time = datetime.datetime.fromisoformat(self.create_time)
 
@@ -235,6 +239,10 @@ class Stage:
         if 'clear_files' in stage_dict.keys() and stage_dict['clear_files'] is not None:
             if type(stage_dict['clear_files']) != bool:
                 raise Exception(f"Key 'clear_files' has to be a bool in stage {stage_dict=}")
+
+        if 'lib_replacement_necessary' in stage_dict.keys() and stage_dict['lib_replacement_necessary'] is not None:
+            if type(stage_dict['lib_replacement_necessary']) != bool:
+                raise Exception(f"Key 'lib_replacement_necessary' has to be a bool in stage {stage_dict=}")
 
         stage = Stage(dict=stage_dict)
 

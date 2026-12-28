@@ -1,5 +1,5 @@
 """Audit log of security events (docs/features/audit-log.md)"""
-import json, os, sqlite3
+import csv, io, json, os, sqlite3
 
 import pytest
 
@@ -105,6 +105,20 @@ def test_audit_page_and_chain(server):
 
     _, _, page = boss.get('/settings/audit', headers={'Accept': 'text/html'})
     assert 'The audit log has been changed' in page
+
+
+def test_csv_contains_no_formulas(server):
+    """The name of a failed login comes from anybody (docs/bugfixes/audit-csv-formulas.md)"""
+
+    names = ['=hyperlink("http://example.com","x")', '+1', '-1', '@sum(1)']
+    for name in names:
+        server.client().login(name)
+
+    _, _, text = server.client('boss').get('/settings/audit.csv')
+    rows = [row for row in csv.DictReader(io.StringIO(text)) if row['event'] == 'login_failed']
+
+    assert {f"'{name}" for name in names} <= {row['user'] for row in rows}
+    assert not [row for row in rows if row['user'][:1] in ('=', '+', '-', '@')]
 
 
 def test_two_factor_and_admin_events(server):

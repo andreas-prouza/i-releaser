@@ -1,6 +1,7 @@
 {
   "name": "parallel_example",
   "default_project": "test",
+  "parallel_deployment_execution_allowed": true,
   "step_action": [
     {
       "processing_step": "pre",

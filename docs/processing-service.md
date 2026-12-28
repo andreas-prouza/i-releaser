@@ -145,7 +145,7 @@ The defaults are in `etc/constants.py`. Put your values into `etc/settings.py`.
 | `C_SERVICE_MAX_PARALLEL_JOBS` | `4` | Number of stages which are run at the same time. Further stages wait in the queue. |
 | `C_SERVICE_POLL_INTERVAL` | `5` | Seconds between two looks into the queue, if the service was not woken up. Also the time until a died job process is noticed. |
 | `C_SERVICE_HEARTBEAT_INTERVAL` | `10` | Seconds between two signs of life of a running job. |
-| `C_SERVICE_HEARTBEAT_TIMEOUT` | `60` | Seconds without a sign of life until a job is seen as dead. |
+| `C_SERVICE_HEARTBEAT_TIMEOUT` | `60` | Seconds without a sign of life until a job is seen as dead. Its process and its running commands are ended ([limits](bugfixes/hanging-job-leaves-command-running.md#limits)). |
 | `C_SERVICE_SOCKET` | `var/processing-service.sock` | Socket for the wake up. |
 | `C_APP_SETTINGS_FILE` | `etc/app.json` | Settings changed in the web app: processing mode (overrides `C_PROCESSING_MODE`) and `Start automatically`. |
 | `C_SERVICE_WATCHDOG_INTERVAL` | `60` | Seconds between two checks of the web app whether the service is running (only with `Start automatically`). |

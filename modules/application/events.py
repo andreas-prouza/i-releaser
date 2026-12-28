@@ -7,7 +7,7 @@ import datetime
 import io
 import json
 
-from modules import errors, object_events, permission_config
+from modules import csv_cells, errors, object_events, permission_config
 from modules.application import deployments
 from modules.application.object_details import get_object
 from modules.db import meta_file_data, object_event_data
@@ -149,14 +149,6 @@ def export_csv(**filters) -> str:
     for row in rows:
         row = dict(row)
         row['details'] = json.dumps(row['details']) if row['details'] is not None else ''
-        # A value which starts with = + - @ could be run as a formula by a spreadsheet
-        writer.writerow({key: _safe_cell(value) for key, value in row.items()})
+        writer.writerow({key: csv_cells.safe_cell(value) for key, value in row.items()})
 
     return out.getvalue()
-
-
-
-def _safe_cell(value):
-    if isinstance(value, str) and value[:1] in ('=', '+', '-', '@', '\t', '\r'):
-        return "'" + value
-    return value

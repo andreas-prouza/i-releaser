@@ -133,6 +133,27 @@ def enable_wal(db_path=DB_FILE) -> bool:
 
 
 
+def create_audit_table(c: sqlite3.Cursor) -> None:
+    """Also used before the update of an old database: the first administrator is added in its setup (first_admin.py)"""
+
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS audit_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            time TEXT NOT NULL, -- UTC, ISO 8601
+            user TEXT,
+            client TEXT,
+            event TEXT NOT NULL,
+            object TEXT,
+            details TEXT, -- JSON
+            result TEXT NOT NULL, -- ok, failed
+            prev_hash TEXT NOT NULL,
+            hash TEXT NOT NULL
+        )
+    ''')
+    c.execute("CREATE INDEX IF NOT EXISTS idx_audit_log_time ON audit_log (time)")
+
+
+
 def create_tables(db_path=DB_FILE):
     """Creates all necessary tables in the SQLite database if they don't exist."""
 
@@ -365,21 +386,7 @@ def create_tables(db_path=DB_FILE):
         c.execute("CREATE INDEX IF NOT EXISTS idx_stage_approvals_stage_id ON stage_approvals (stage_id)")
 
         # Security events (docs/features/audit-log.md): only added, each row has the hash of the one before (hash chain)
-        c.execute('''
-            CREATE TABLE IF NOT EXISTS audit_log (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                time TEXT NOT NULL, -- UTC, ISO 8601
-                user TEXT,
-                client TEXT,
-                event TEXT NOT NULL,
-                object TEXT,
-                details TEXT, -- JSON
-                result TEXT NOT NULL, -- ok, failed
-                prev_hash TEXT NOT NULL,
-                hash TEXT NOT NULL
-            )
-        ''')
-        c.execute("CREATE INDEX IF NOT EXISTS idx_audit_log_time ON audit_log (time)")
+        create_audit_table(c)
 
         # Two-factor authentication (docs/features/two-factor-authentication.md). A new table: created here, no update needed
         c.execute('''

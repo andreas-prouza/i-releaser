@@ -101,20 +101,19 @@ def git_save_changes(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da.Dep
 
 
 def update_compiled_object_status(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da.Deploy_Action):
+  """Sets the objects of the list of the build to finished. One per line: prodlib/name.attribute.type|creation date"""
 
   build_dir = stage_obj.build_dir
 
   file = files.readFile(f"{build_dir}/{constants.C_COMPILED_OBJECT_LIST}")
 
-  for compiled in file:
+  for compiled in file.splitlines():
 
-    if compiled == '':
+    if compiled.strip() == '':
       continue
 
     logging.debug(f"Import object: {compiled}")
-    tmp = compiled.lower().rstrip('\r\n').rstrip('\n').split('|')
-    obj=tmp[0]
-    crt_date=tmp[1]
+    obj = compiled.lower().split('|')[0].strip()
     prod_lib = obj.split("/")[0]
     prod_obj = obj.split("/")[1].split('.')
 
@@ -123,6 +122,10 @@ def update_compiled_object_status(meta_file: mf.Meta_File, stage_obj: s.Stage, a
       continue
 
     do = meta_file.deploy_objects.get_prod_object(prod_lib=prod_lib, name=prod_obj[0], type=prod_obj[2])
+    if do is None:
+      print(f"WARNING: {obj} has been built, but it's not in the deployment")
+      continue
+
     do.deploy_status = Obj_Status.FINISHED
     
     logging.debug(f"{do.get_dict()}")
@@ -167,7 +170,7 @@ def reset_git_repo(build_dir):
 
 def save_build_output(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da.Deploy_Action) -> None:
 
-  deployment_dir = os.path.dirname(os.path.realpath(meta_file.meta_dir))
+  deployment_dir = meta_file.meta_dir
 
   build_dir = stage_obj.build_dir
   save_dir=os.path.join(deployment_dir, 'outputs', datetime.datetime.now().strftime('%F %T.%f')[:-3])
@@ -191,8 +194,9 @@ def run_sys_cmd(cmd, cwd, shell_direct=False):
     logging.exception(e, stack_info=True)
     raise e
 
-  stdout = s.stdout.decode(constants.C_CONVERT_FROM)
-  stderr = s.stderr.decode(constants.C_CONVERT_FROM)
+  # Not everything a command writes is UTF-8 (e.g. old file names or commit texts). That must not fail the step
+  stdout = s.stdout.decode('utf-8', errors='replace')
+  stderr = s.stderr.decode('utf-8', errors='replace')
   print(f"{stdout=}")
   print(f"{stderr=}")
   print(f"{s.returncode=}")

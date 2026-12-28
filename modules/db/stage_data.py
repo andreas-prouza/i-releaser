@@ -34,7 +34,7 @@ def _add_stage(meta_file_id: int, stage: s.Stage):
         ''', (
             meta_file_id, stage.name, stage.description, stage.host, stage.base_dir, stage.remote_dir, stage.status.value, stage.build_dir,
             json.dumps(stage.next_stages), json.dumps(stage.next_stage_ids),
-            json.dumps(stage.after_stages_finished), json.dumps(stage.clear_files), json.dumps(stage.lib_replacement_necessary), 
+            json.dumps(stage.after_stages_finished), stage.clear_files, stage.lib_replacement_necessary,
             json.dumps(stage.lib_mapping), json.dumps(stage.processing_steps), stage.execute_remote, stage.run_immediate
         ))
         stage_db_id = c.lastrowid
@@ -95,6 +95,8 @@ def _convert_row_to_stage(row: sqlite3.Row, steps: 'actions_data.Deployment_Step
     stage_dict['after_stages_finished'] = json.loads(stage_dict['after_stages_finished']) if stage_dict['after_stages_finished'] else []
     stage_dict['processing_steps'] = json.loads(stage_dict['processing_steps']) if stage_dict['processing_steps'] else []
     stage_dict['lib_mapping'] = json.loads(stage_dict['lib_mapping']) if stage_dict['lib_mapping'] else {}
+    stage_dict['clear_files'] = _get_flag(stage_dict['clear_files'])
+    stage_dict['lib_replacement_necessary'] = _get_flag(stage_dict['lib_replacement_necessary'])
     stage_dict['status'] = Stage_Status(stage_dict['status'])
     stage_dict['run_immediate'] = stage_dict['run_immediate'] if 'run_immediate' in stage_dict else False
     stage_dict['actions'] = steps.of_stage(row['id']) if steps is not None else actions_data.get_actions(stage_id=row['id'])
@@ -103,6 +105,17 @@ def _convert_row_to_stage(row: sqlite3.Row, steps: 'actions_data.Deployment_Step
     stage_obj.saved_values = _get_values(stage_obj)
 
     return stage_obj
+
+
+
+
+def _get_flag(value) -> bool|None:
+    """Older versions stored the flags as JSON text: 'false' and 'null' are true for Python (docs/bugfixes/stage-flags-stored-as-text.md)"""
+
+    if isinstance(value, str):
+        value = json.loads(value)
+
+    return None if value is None else bool(value)
 
 
 

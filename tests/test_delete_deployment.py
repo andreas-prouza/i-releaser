@@ -47,6 +47,24 @@ def set_update_time(server, deployment: int, days: int) -> None:
 
 
 
+def test_page_of_a_deleted_deployment(server, boss):
+    """The version stays, its deployment is gone (docs/bugfixes/page-of-deleted-deployment.md)"""
+
+    deployment = canceled_deployment(boss)
+    make_old(server, deployment)
+    with db(server) as conn:
+        project, version = conn.execute("""SELECT dv.project, dv.version FROM meta_files mf JOIN deploy_versions dv ON dv.id = mf.deploy_version_id
+                                           WHERE mf.id = ?""", (deployment,)).fetchone()
+    assert boss.get(f"/show_details/{project}/{version}")[0] == 200
+
+    assert delete(boss, deployment)[0] == 204
+
+    status, _, text = boss.get(f"/show_details/{project}/{version}")
+    assert status == 404 and 'has been deleted' in text
+    assert boss.get(f"/show_details/{project}/99999")[0] == 404
+
+
+
 def test_delete(server, boss):
 
     deployment = canceled_deployment(boss)

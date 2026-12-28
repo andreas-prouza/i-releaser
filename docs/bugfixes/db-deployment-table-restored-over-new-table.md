@@ -1,6 +1,6 @@
 # Example deployment restores DB deployment tables over the new table
 
-- **Status:** ready (Implemented. Open: the check on IBM i.)
+- **Status:** finished (checked on IBM i 7.5 on 2026-12-27)
 - **Type:** bug (data loss)
 - **Priority:** P0
 - **Found:** 2026-10-23, code review
@@ -33,7 +33,7 @@ Depending on the restore, production data is lost or the restore fails.
 
 - [x] Test (without IBM i, commands recorded instead of run): for a deployment with a DB deployment table, neither the save nor the restore commands contain the table or its dependent files.
 - [x] Test: `perform-deployment` before `db-cutover` fails with the error of `check_deploy_object`.
-- [ ] Checked once on an IBM i with the test procedure of `docs/db-deployment.md`.
+- [x] Checked on an IBM i (2026-12-27): a table with 40000 rows and a job which kept writing during the copy. Save, backup and restore left the table out, the restore before the cut-over was refused, all rows were in the new table.
 
 
 ## Non-goals

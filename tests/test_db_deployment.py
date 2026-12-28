@@ -9,6 +9,7 @@ sys.path.insert(0, I_RELEASER_DIR)
 # Before meta_file (circular import)
 from modules import deploy_version  # noqa: F401
 from modules import deploy_object as do
+from modules.cmd_status import Status as Cmd_Status
 from modules.object_status import Status as Obj_Status
 from modules.db_deployment import connection, catalog, mapping, state, journal, sync, objects, prepare, cutover, cleanup
 from modules.db_deployment.state import Phase, Replaced_Object, Table_State
@@ -1766,11 +1767,13 @@ class TestExampleScripts(unittest.TestCase):
             main_deploy_lib='d000000123', backup_deploy_lib='b000000123', remote_deploy_lib='r000000123', meta_dir='/tmp/meta/1', save=lambda: None
         )
 
-        self.stage = SimpleNamespace(name='DEPLOY', clear_files=False, lib_replacement_necessary=False, lib_mapping={}, actions=None)
+        self.stage = SimpleNamespace(name='DEPLOY', clear_files=False, execute_remote=False, remote_dir=None, lib_replacement_necessary=False, lib_mapping={}, actions=None)
         self.action = SimpleNamespace(processing_step='step', check_error=True, sub_actions=da_list())
         self.commands = []
 
         def execute_action(_, stage, action, continue_run=True):
+            if action.cmd.startswith('CHKOBJ'):  # The objects have been built
+                action.status = Cmd_Status.FINISHED
             self.commands.append(action.cmd)
 
         self.patch = patch('modules.ibm_i_commands.IBM_i_commands.execute_action', execute_action)

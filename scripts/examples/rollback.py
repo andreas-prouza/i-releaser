@@ -12,12 +12,17 @@ What it expects:
 
 What it doesn't do:
   * Objects which were new in the original deployment aren't in the backup: they stay.
+  * Physical files which exist keep their data: the restore would replace it with the data of the backup. They are left out
+    with a warning, also if the original deployment has changed them.
+  * Objects which the original deployment created from their source (`source_only`, e.g. views and logical files of obi.py)
+    are left out with a warning. If they existed before, their old version is in the backup save file.
   * Tables of the DB deployment (docs/db-deployment.md) aren't in the backup either: the cut-over has moved the old
     table into the backup library. They are left out with a warning.
 """
 from __future__ import annotations
 import logging
 
+from etc import constants
 from modules import action_type, deploy_version, ibm_i_commands, meta_file as mf, object_events, stages as s
 from modules import deploy_action as da
 from modules import deploy_object as do
@@ -58,7 +63,12 @@ def get_objects_from_origin(meta_file: mf.Meta_File, stage_obj: s.Stage, action:
 
     for obj in mf_orig.deploy_objects:
 
-        if obj.deploy_status not in DEPLOYED or obj.source_only:
+        if obj.deploy_status not in DEPLOYED:
+            continue
+
+        if obj.source_only:
+            print(f"WARNING: {obj.prod_lib}/{obj.name} was created from its source and is NOT rolled back. "
+                  f"If it existed before, its old version is in the save file {mf_orig.backup_deploy_lib}/{obj.prod_lib}")
             continue
 
         if db_objects.is_db_deployment_object(mf_orig, obj):
@@ -85,7 +95,9 @@ def get_objects_from_origin(meta_file: mf.Meta_File, stage_obj: s.Stage, action:
         added += 1
 
     if len(meta_file.deploy_objects) == 0:
-        raise Rollback_Exception(f"Deployment {mf_orig.project} {mf_orig.deploy_version} has no deployed objects to roll back")
+        left_out = _get_source_objects(mf_orig)
+        raise Rollback_Exception(f"Deployment {mf_orig.project} {mf_orig.deploy_version} has no deployed objects to roll back"
+                                 + (f", only objects which were created from their source: {', '.join(left_out)}" if left_out else ''))
 
     print(f"{added} objects of deployment {mf_orig.project} {mf_orig.deploy_version} added")
 
@@ -97,25 +109,66 @@ def restore_objects(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da.Depl
     """
     Restores each production library from the backup save file of the original deployment:
 
-        RSTLIB SAVLIB(PRODLIB) DEV(*SAVF) SAVF(B000000123/PRODLIB) MBROPT(*ALL) ALWOBJDIF(*ALL) RSTLIB(PRODLIB)
-               OMITOBJ((PRODLIB/ORDERS *FILE))
+        RSTLIB SAVLIB(PRODLIB) DEV(*SAVF) SAVF(B000000123/PRODLIB) SELECT((*INCLUDE ORD001 *PGM)) MBROPT(*ALL) ALWOBJDIF(*ALL)
+               RSTLIB(PRODLIB)
 
-    Objects which aren't ready in this deployment are left out (OMITOBJ).
+    Only the objects of this deployment which are ready: the backup also has objects which the original hasn't deployed.
+    An object of the list which isn't in the backup (new in the original) isn't an error.
     """
 
     mf_orig = get_origin(meta_file)
     cmd = ibm_i_commands.IBM_i_commands(meta_file)
 
-    meta_file.deploy_objects.set_objects_status(Obj_Status.IN_RESTORE)
-    meta_file.save()
-
     try:
+        _leave_out_existing_files(meta_file, stage_obj, action, cmd)
+
+        if not any(obj.ready for obj in meta_file.deploy_objects):
+            raise Rollback_Exception("There is no object left to restore")
+
+        meta_file.deploy_objects.set_objects_status(Obj_Status.IN_RESTORE)
+        meta_file.save()
+
         _restore_libraries(meta_file, mf_orig, stage_obj, action, cmd)
     except Exception:
         _log_in_original(meta_file, mf_orig, stage_obj, 'rollback_failed', 'Rollback failed', level='error')
         raise
 
-    _log_in_original(meta_file, mf_orig, stage_obj, 'rollback_finished', 'Rollback finished')
+    left_out = _get_source_objects(mf_orig)
+    _log_in_original(meta_file, mf_orig, stage_obj, 'rollback_finished', 'Rollback finished', level='warning' if left_out else 'info',
+                     note=f"Not rolled back, because they were created from their source: {', '.join(left_out)}" if left_out else '')
+
+
+
+def _get_source_objects(mf_orig: mf.Meta_File) -> list[str]:
+    """Deployed objects which aren't rolled back, because the original deployment created them from their source"""
+    return [f"{obj.prod_lib}/{obj.name}" for obj in mf_orig.deploy_objects if obj.source_only and obj.deploy_status in DEPLOYED]
+
+
+
+def _leave_out_existing_files(meta_file: mf.Meta_File, stage_obj: s.Stage, action: da.Deploy_Action, cmd: ibm_i_commands.IBM_i_commands) -> None:
+    """Sets physical files to not ready which exist: their current data would be replaced by the data of the backup"""
+
+    for obj in meta_file.deploy_objects:
+
+        if not obj.ready or obj.attribute not in constants.C_PHYSICAL_FILE_ATTRIBUTES:
+            continue
+
+        file = f"{_get_target_lib(stage_obj, obj.prod_lib)}/{obj.name}"
+        if cmd.object_exists(stage_obj, action, file):
+            print(f"WARNING: {file} exists and is NOT rolled back, so it keeps its current data")
+            obj.ready = False
+
+    meta_file.save()
+
+
+
+def _get_target_lib(stage_obj: s.Stage, prod_lib: str) -> str:
+    """The production library or its replacement in this stage (`lib_mapping`)"""
+
+    if stage_obj.lib_replacement_necessary:
+        return stage_obj.lib_mapping.get(prod_lib, prod_lib)
+
+    return prod_lib
 
 
 
@@ -123,16 +176,13 @@ def _restore_libraries(meta_file: mf.Meta_File, mf_orig: mf.Meta_File, stage_obj
 
     for prod_lib in meta_file.deploy_objects.get_lib_list_from_prod(ready=True):
 
-        restore_to_lib = prod_lib
-        if stage_obj.lib_replacement_necessary:
-            restore_to_lib = stage_obj.lib_mapping.get(prod_lib, restore_to_lib)
-
         # QSYS commands reach `cl` unchanged: names aren't escaped (docs/scripts.md)
-        omit = ' '.join(f"({prod_lib}/{obj.name} *{_qsys_type(obj)})" for obj in meta_file.deploy_objects.get_obj_list_by_prod_lib(prod_lib, ready=False))
+        objects = meta_file.deploy_objects.get_obj_list_by_prod_lib(prod_lib, ready=True)
+        select = ' '.join(f"(*INCLUDE {obj.name} *{_qsys_type(obj)})" for obj in objects)
 
         sub_action = action.sub_actions.add_action(da.Deploy_Action(
-            cmd=f"RSTLIB SAVLIB({prod_lib}) DEV(*SAVF) SAVF({mf_orig.backup_deploy_lib}/{prod_lib}) MBROPT(*ALL) ALWOBJDIF(*ALL) RSTLIB({restore_to_lib})"
-                + (f" OMITOBJ({omit})" if omit else ''),
+            cmd=f"RSTLIB SAVLIB({prod_lib}) DEV(*SAVF) SAVF({mf_orig.backup_deploy_lib}/{prod_lib}) SELECT({select}) "
+                f"MBROPT(*ALL) ALWOBJDIF(*ALL) RSTLIB({_get_target_lib(stage_obj, prod_lib)})",
             environment=da.Command_Type.QSYS,
             processing_step=action.processing_step,
             stage=stage_obj.name,
@@ -141,7 +191,7 @@ def _restore_libraries(meta_file: mf.Meta_File, mf_orig: mf.Meta_File, stage_obj
         ))
         cmd.execute_action(stage=stage_obj, action=sub_action)
 
-        for obj in meta_file.deploy_objects.get_obj_list_by_prod_lib(prod_lib, ready=True):
+        for obj in objects:
             obj.deploy_status = Obj_Status.RESTORED
         meta_file.save()
 
@@ -184,10 +234,11 @@ def get_origin(meta_file: mf.Meta_File) -> mf.Meta_File:
 
 
 
-def _log_in_original(meta_file: mf.Meta_File, mf_orig: mf.Meta_File, stage_obj: s.Stage, event: str, text: str, level: str='info') -> None:
+def _log_in_original(meta_file: mf.Meta_File, mf_orig: mf.Meta_File, stage_obj: s.Stage, event: str, text: str, level: str='info',
+                     note: str='') -> None:
     """History and event of the original deployment"""
 
-    message = f"{text} by deployment {meta_file.project} {meta_file.deploy_version} (stage {stage_obj.name})"
+    message = f"{text} by deployment {meta_file.project} {meta_file.deploy_version} (stage {stage_obj.name})" + (f". {note}" if note else '')
 
     processing_user_data.create_action_log(action=action_type.Action_type.CUSTOM_ACTION, meta_file=mf_orig, details=message)
     object_events.add(mf_orig, None, event, level=level, message=message,

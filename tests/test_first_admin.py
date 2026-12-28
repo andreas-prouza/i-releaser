@@ -1,5 +1,5 @@
 """The first administrator (docs/features/first-admin-in-setup.md): the command, setup3.13.sh and the login page"""
-import json, os, pty, pwd, re, select, shutil, subprocess, sys, time
+import json, os, pty, pwd, re, select, shutil, sqlite3, subprocess, sys, time
 
 import pytest
 
@@ -267,7 +267,7 @@ def test_changed_role_admin_is_not_changed(installation):
     assert data['users']['boss']['permissions']['general'] == ['admin']
 
 
-@pytest.mark.parametrize('content', ['{"users": ', '[]'])
+@pytest.mark.parametrize('content', ['{"users": ', '[]', '{"users": {"anna": {"permissions": {"general": ["raed"], "workflows": {}}}}, "roles": {}}'])
 def test_invalid_file_is_not_overwritten(installation, content):
 
     with open(permissions_file(installation), 'w') as f:
@@ -284,6 +284,23 @@ def test_invalid_file_is_not_overwritten(installation, content):
 def test_missing_file_is_created_from_the_template(installation):
     assert command(installation, 'boss').returncode == 0
     assert list(read_permissions(installation)['users']) == ['boss']
+
+
+def test_database_of_an_old_version_gets_the_audit_entry(installation):
+    """The setup of an update runs before the web app updates the database (docs/bugfixes/first-admin-audit-entry-lost.md)"""
+
+    os.makedirs(os.path.join(installation, 'var'), exist_ok=True)
+    database = os.path.join(installation, 'var', 'app.sqlite')
+    with sqlite3.connect(database) as conn:
+        conn.execute("CREATE TABLE meta_files (id INTEGER PRIMARY KEY)")
+        conn.execute("PRAGMA user_version = 7")
+
+    result = setup(installation, '--admin', 'boss')
+
+    assert result.returncode == 0 and 'Traceback' not in result.stdout + result.stderr, result.stderr
+    with sqlite3.connect(database) as conn:
+        assert conn.execute("SELECT event, object FROM audit_log").fetchall() == [('permissions_changed', 'user boss')]
+        assert conn.execute("PRAGMA user_version").fetchone() == (7,), 'the web app still has to update it'
 
 
 def test_wrong_parameters(installation):

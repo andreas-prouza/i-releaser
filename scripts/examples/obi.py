@@ -149,7 +149,7 @@ def get_objects_of_source(level: int, source: dict, lib_mapping: dict) -> list[d
         if type(level) is not int:
             raise Obi_Exception(f"Invalid level in the compile list: {level!r}")
 
-        # The save file of the backup would replace the one with the new objects
+        # The new objects are in production already: there is nothing to deploy, and the backup would save the new ones
         if lib.lower() == prod_lib.lower():
             raise Obi_Exception(f"{source['source']} is built into its production library {prod_lib}. Set TARGET_LIB_MAPPING in the OBI configuration.")
 
